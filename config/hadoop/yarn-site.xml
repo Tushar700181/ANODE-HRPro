@@ -65,4 +65,10 @@
         <name>yarn.nodemanager.health-checker.script.enabled</name>
         <value>false</value>
     </property>
+
+    <!-- MapReduce Application Classpath -->
+    <property>
+        <name>mapreduce.application.classpath</name>
+        <value>/opt/hadoop/share/hadoop/mapreduce/*:/opt/hadoop/share/hadoop/mapreduce/lib/*</value>
+    </property>
 </configuration>
