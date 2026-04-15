@@ -1,11 +1,9 @@
-version: '3.8'
+#version: '3.8'
 
 x-hadoop-common: &hadoop-common
   build: 
     context: ..
     dockerfile: docker/Dockerfile
-  env_file:
-    - hadoop.env
   volumes:
     - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
     - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
@@ -17,7 +15,7 @@ services:
   namenode:
     <<: *hadoop-common
     container_name: namenode
-    hostname: namenode
+    hostname: hadoop-master
     ports:
       - "9870:9870"
       - "8088:8088"
@@ -26,11 +24,12 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
-    command: ["/opt/hadoop/bin/hdfs", "namenode"]
+    command: ["/opt/hadoop/bin/start-namenode.sh"]
 
   worker-1:
     <<: *hadoop-common
     container_name: worker-1
+    hostname: hadoop-worker1
     deploy:
       resources:
         limits:
@@ -45,6 +44,7 @@ services:
   worker-2:
     <<: *hadoop-common
     container_name: worker-2
+    hostname: hadoop-worker2
     volumes:
       - worker2_data:/opt/hadoop/data/data
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
@@ -55,6 +55,7 @@ services:
   worker-3:
     <<: *hadoop-common
     container_name: worker-3
+    hostname: hadoop-worker3
     volumes:
       - worker3_data:/opt/hadoop/data/data
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
@@ -65,6 +66,7 @@ services:
   worker-4:
     <<: *hadoop-common
     container_name: worker-4
+    hostname: hadoop-worker4
     volumes:
       - worker4_data:/opt/hadoop/data/data
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml

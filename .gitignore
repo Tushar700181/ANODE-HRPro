@@ -8,6 +8,9 @@ venv/
 # Hadoop
 /hadoop/
 /logs/
+
+# Docker
+docker/hadoop-3.4.1.tar.gz
 /data/
 
 # OS

@@ -8,12 +8,12 @@
 
   <property>
     <name>dfs.namenode.name.dir</name>
-    <value>file:/usr/local/hadoop/hdfs/namenode</value>
+    <value>file:/opt/hadoop/data/name</value>
   </property>
 
   <property>
     <name>dfs.datanode.data.dir</name>
-    <value>file:/usr/local/hadoop/hdfs/datanode</value>
+    <value>file:/opt/hadoop/data/data</value>
   </property>
 
   <property>
