@@ -1,0 +1,15 @@
+.git/
+.github/
+.gitignore
+__pycache__/
+*.py[cod]
+*.pyc
+venv/
+.env
+*.class
+logs/
+data/
+*.log
+.DS_Store
+Thumbs.db
+README.md
