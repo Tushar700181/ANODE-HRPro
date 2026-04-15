@@ -32,19 +32,27 @@ RUN apt-get update && apt-get install -y python3-pip && \
     pip3 install --target=/app/python-packages -r /app/requirements.txt && \
     rm -rf /var/lib/apt/lists/*
 
-# ── Stage 2: Final Image (COPY only — no build tools needed) ─────────────────
-FROM apache/hadoop:3.4.1
+# ── Stage 2: Final Image (eclipse-temurin has proper GLIBC for Python3) ────────
+FROM eclipse-temurin:11-jdk-focal
 USER root
 
-# Drop in the pre-patched HDFS JAR
+# Copy Hadoop from builder
+COPY --from=builder /app/hadoop-3.4.1 /opt/hadoop
+
+# Copy patched HDFS JAR
 COPY --from=builder /app/hadoop-hdfs-patched.jar \
     /opt/hadoop/share/hadoop/hdfs/hadoop-hdfs-3.4.1.jar
 
 # Copy Python packages installed in builder
 COPY --from=builder /app/python-packages /opt/anode/python-packages
 
+# Install Python3 (already available in eclipse-temurin)
+RUN apt-get update && apt-get install -y python3 && rm -rf /var/lib/apt/lists/*
+
 # Make Python packages importable
 ENV PYTHONPATH=/opt/anode/python-packages
+ENV HADOOP_HOME=/opt/hadoop
+ENV PATH=$HADOOP_HOME/bin:$PATH
 
 # Create a startup script for namenode that formats if needed
 RUN printf '#!/bin/bash\nif [ ! -f /opt/hadoop/data/name/current/VERSION ]; then\n  echo "Namenode not formatted, formatting now..."\n  /opt/hadoop/bin/hdfs namenode -format -force\nfi\nexec /opt/hadoop/bin/hdfs namenode\n' > /opt/hadoop/bin/start-namenode.sh && \
