@@ -240,16 +240,23 @@ def apply_base_anode(task_filter, output_label):
     # Build the comma-separated weight string (worker:weight pairs)
     weights_str = ",".join([f"{k}:{v}" for k, v in weights.items()])
 
-    # Write the per-workload XML — Java policy reads ~/{workload}.xml directly.
-    xml_path = os.path.expanduser(f"~/{output_label}.xml")
+    # Write to /tmp/anode_capacities/{workload}.xml for Java agent to find
+    # This is where the Java ResourceManager agent looks for capacity files
+    capacities_dir = "/tmp/anode_capacities"
+    os.makedirs(capacities_dir, exist_ok=True)
+    
+    xml_path = f"{capacities_dir}/{output_label}.xml"
     with open(xml_path, "w") as f:
         f.write(f"{weights_str}\n{btotal}\n")
 
-    # NOTE: wordcount.xml alias write has been REMOVED.
-    # The Java PerformanceAwareBlockPlacementPolicy.getWorkloadContext() resolves
-    # the correct XML from the HDFS srcPath, so no alias is needed or safe.
+    # Also write to home directory for backward compatibility
+    home_xml_path = os.path.expanduser(f"~/{output_label}.xml")
+    with open(home_xml_path, "w") as f:
+        f.write(f"{weights_str}\n{btotal}\n")
 
-    print(f"\n  [*] BASE ANODE: Written workload capacities to ~/{output_label}.xml")
+    print(f"\n  [*] BASE ANODE: Written workload capacities:")
+    print(f"        Primary:  {xml_path}")
+    print(f"        Fallback: {home_xml_path}")
     print(f"        Line 1 (Weights): [Calibrated]")
     print(f"        Line 2 (Btotal) : [Calibrated]")
 
