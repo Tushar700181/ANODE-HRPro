@@ -1,0 +1,80 @@
+version: '3.8'
+
+x-hadoop-common: &hadoop-common
+  build: 
+    context: ..
+    dockerfile: docker/Dockerfile
+  env_file:
+    - hadoop.env
+  volumes:
+    - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+    - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+    - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    - ../agents/python:/opt/anode/agents
+    - ../benchmarks:/opt/anode/benchmarks
+
+services:
+  namenode:
+    <<: *hadoop-common
+    container_name: namenode
+    hostname: namenode
+    ports:
+      - "9870:9870"
+      - "8088:8088"
+    volumes:
+      - namenode_data:/opt/hadoop/data/name
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    command: ["/opt/hadoop/bin/hdfs", "namenode"]
+
+  worker-1:
+    <<: *hadoop-common
+    container_name: worker-1
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+    volumes:
+      - worker1_data:/opt/hadoop/data/data
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    command: ["/opt/hadoop/bin/hdfs", "datanode"]
+
+  worker-2:
+    <<: *hadoop-common
+    container_name: worker-2
+    volumes:
+      - worker2_data:/opt/hadoop/data/data
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    command: ["/opt/hadoop/bin/hdfs", "datanode"]
+
+  worker-3:
+    <<: *hadoop-common
+    container_name: worker-3
+    volumes:
+      - worker3_data:/opt/hadoop/data/data
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    command: ["/opt/hadoop/bin/hdfs", "datanode"]
+
+  worker-4:
+    <<: *hadoop-common
+    container_name: worker-4
+    volumes:
+      - worker4_data:/opt/hadoop/data/data
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
+      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
+      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    command: ["/opt/hadoop/bin/hdfs", "datanode"]
+
+volumes:
+  namenode_data:
+  worker1_data:
+  worker2_data:
+  worker3_data:
+  worker4_data:

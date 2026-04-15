@@ -1,0 +1,45 @@
+<?xml version='1.0' encoding='utf-8'?>
+<configuration>
+
+  <property>
+    <name>dfs.replication</name>
+    <value>3</value>
+  </property>
+
+  <property>
+    <name>dfs.namenode.name.dir</name>
+    <value>file:/usr/local/hadoop/hdfs/namenode</value>
+  </property>
+
+  <property>
+    <name>dfs.datanode.data.dir</name>
+    <value>file:/usr/local/hadoop/hdfs/datanode</value>
+  </property>
+
+  <property>
+    <name>dfs.namenode.rpc-address</name>
+    <value>hadoop-master:9000</value>
+  </property>
+
+  <property>
+    <name>dfs.namenode.http-address</name>
+    <value>hadoop-master:9870</value>
+  </property>
+
+  <property>
+    <name>dfs.block.replicator.classname</name>
+    <value>org.apache.hadoop.hdfs.server.blockmanagement.PerformanceAwareBlockPlacementPolicy</value>
+  </property>
+
+  <property>
+    <name>dfs.datanode.data.dir.weight</name>
+    <value>hadoop-worker1:1.0,hadoop-worker2:1.0,hadoop-worker3:1.0,hadoop-worker4:1.0</value> 
+  </property>
+
+  <property>
+    <name>dfs.blockplacement.weighted.enabled</name>
+    <value>true</value>
+  </property>
+
+
+</configuration>
