@@ -8,7 +8,8 @@ echo "════════════════════════�
 echo "PHASE 2: Job History Generation Test"
 echo "═══════════════════════════════════════════════════════════════"
 
-MASTER="hadoop-master"
+# Use 'namenode' container (hostname is hadoop-master but container name is namenode)
+MASTER="namenode"
 HIST_DIR="/user/hadoop/jobhistory"
 INTERMEDIATE_DIR="$HIST_DIR/intermediate"
 DONE_DIR="$HIST_DIR/done"

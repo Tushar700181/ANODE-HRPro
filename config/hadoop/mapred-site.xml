@@ -118,6 +118,22 @@
   </property>
 
   <!-- ============================================================
+       Environment Variables (CRITICAL for task execution)
+       ============================================================ -->
+
+  <!-- Map task environment variables -->
+  <property>
+    <name>mapreduce.map.env</name>
+    <value>HADOOP_MAPRED_HOME=/opt/hadoop</value>
+  </property>
+
+  <!-- Reduce task environment variables -->
+  <property>
+    <name>mapreduce.reduce.env</name>
+    <value>HADOOP_MAPRED_HOME=/opt/hadoop</value>
+  </property>
+
+  <!-- ============================================================
        Job Configuration
        ============================================================ -->
 
