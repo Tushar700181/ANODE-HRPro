@@ -24,6 +24,8 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+      - ../agents/python:/opt/anode/agents
+      - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/start-namenode.sh"]
 
   worker-1:
@@ -40,6 +42,8 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+      - ../agents/python:/opt/anode/agents
+      - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
 
   worker-2:
@@ -56,6 +60,8 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+      - ../agents/python:/opt/anode/agents
+      - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
 
   worker-3:
@@ -72,6 +78,8 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+      - ../agents/python:/opt/anode/agents
+      - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
 
   worker-4:
@@ -88,6 +96,8 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+      - ../agents/python:/opt/anode/agents
+      - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
 
 volumes:

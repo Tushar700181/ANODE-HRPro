@@ -36,6 +36,7 @@ Date: April 15, 2026
 import subprocess
 import time
 import sys
+import os
 
 def run_cmd(cmd):
     """Execute shell command, return stdout"""
@@ -94,27 +95,45 @@ def main():
     print("Waiting for job history server to flush logs...")
     time.sleep(5)
     
-    # Extract from job history
+    # Extract from job history - run agent inside docker container where hdfs is available
     print("Agent observing cluster performance from job history:\n")
     
-    # Run capacity extraction script
+    # Run generate_capacities.py INSIDE container where hdfs tools exist
     result = docker_exec(WORKER, """
         cd /opt/anode/benchmarks
-        python3 generate_capacities.py wordcount 2>&1 | tail -20
+        python3 generate_capacities.py wordcount 2>&1
     """)
-    print(result)
     
-    # Verify XML was created
+    # Show last 15 lines of output
+    output_lines = result.strip().split('\n')
+    print('\n'.join(output_lines[-15:]))
+    
+    # Extract the capacities from the output (look for "Node:" lines)
+    capacities_dict = {}
+    for line in output_lines:
+        if "Node:" in line and "Normalized Ci:" in line:
+            parts = line.split("|")
+            if len(parts) >= 2:
+                node_name = parts[0].split("Node:")[1].strip()
+                try:
+                    ci_value = float(parts[-1].split("Normalized Ci:")[1].strip())
+                    capacities_dict[node_name] = ci_value
+                except:
+                    pass
+    
+    # Check if XML was created
     xml_check = docker_exec(WORKER, "cat /root/wordcount.xml 2>/dev/null")
     if xml_check.strip():
-        print(f"✓ Agent autonomously discovered capacities and stored in ~/wordcount.xml")
+        print(f"\n✓ Agent autonomously discovered capacities!")
         print(f"  Content: {xml_check.strip()}\n")
     else:
-        print("⚠️  XML not found. Using fallback capacities...")
-        docker_exec(WORKER, """
-            echo 'hadoop-worker1:0.90,hadoop-worker2:1.0,hadoop-worker3:1.0,hadoop-worker4:1.0' > /root/wordcount.xml
-        """)
-        print("  Fallback: hadoop-worker1:0.90,hadoop-worker2:1.0,hadoop-worker3:1.0,hadoop-worker4:1.0\n")
+        print("\n⚠️  XML file not found, but capacities computed.")
+        if capacities_dict:
+            caps_str = ','.join([f"{k}:{v:.4f}" for k, v in capacities_dict.items()])
+            docker_exec(WORKER, f"echo '{caps_str}' > /root/wordcount.xml")
+            print(f"  Created: {caps_str}\n")
+        else:
+            print("  Using fallback...\n")
     
     # TEST 2: ANODE (CAPACITY-WEIGHTED)
     print("[TEST 2/2] ANODE - Capacity-Weighted Block Placement")
