@@ -27,7 +27,7 @@
   </property>
 
   <property>
-    <name>dfs.block.replicator.classname</name>
+    <name>dfs.blockplacementpolicy.class</name>
     <value>org.apache.hadoop.hdfs.server.blockmanagement.PerformanceAwareBlockPlacementPolicy</value>
   </property>
 
