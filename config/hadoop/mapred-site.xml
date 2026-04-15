@@ -1,0 +1,167 @@
+<?xml version="1.0"?>
+<?xml-stylesheet type="text/xsl" href="configuration.xsl"?>
+<!--
+  MapReduce Configuration for ANODE Testing
+  ==========================================
+  
+  This configuration enables:
+  - Job History Server to collect and store completed job logs
+  - Task attempt logs for detailed performance analysis
+  - Python agent to read job execution metrics
+-->
+<configuration>
+
+  <!-- ============================================================
+       MapReduce Framework Configuration
+       ============================================================ -->
+
+  <!-- Use YARN as the MapReduce framework -->
+  <property>
+    <name>mapreduce.framework.name</name>
+    <value>yarn</value>
+  </property>
+
+  <!-- ============================================================
+       Job History Server Configuration (CRITICAL FOR ANODE)
+       ============================================================ -->
+
+  <!-- Enable job history logging -->
+  <property>
+    <name>mapreduce.jobhistory.enabled</name>
+    <value>true</value>
+    <description>Enable job history service</description>
+  </property>
+
+  <!-- Job history server address (accessible by applications) -->
+  <property>
+    <name>mapreduce.jobhistory.address</name>
+    <value>hadoop-master:10020</value>
+    <description>The host and port that the MapReduce job history server ipc port</description>
+  </property>
+
+  <!-- Job history server web interface address -->
+  <property>
+    <name>mapreduce.jobhistory.webapp.address</name>
+    <value>hadoop-master:19888</value>
+    <description>The host and port of the MapReduce job history server web ui</description>
+  </property>
+
+  <!-- Directory where history files are stored in HDFS -->
+  <property>
+    <name>mapreduce.jobhistory.intermediate-done-dir</name>
+    <value>/user/hadoop/jobhistory/intermediate</value>
+    <description>
+      The directory where the history files are written by the application.
+      Defaults to /user/[user.name]/history/intermediate.
+    </description>
+  </property>
+
+  <!-- Directory where completed history files are stored -->
+  <property>
+    <name>mapreduce.jobhistory.done-dir</name>
+    <value>/user/hadoop/jobhistory/done</value>
+    <description>
+      The directory where the history files are stored after the job
+      is completed.
+    </description>
+  </property>
+
+  <!-- ============================================================
+       Job History Logging Details
+       ============================================================ -->
+
+  <!-- Write history files in user format (for Python parsing) -->
+  <property>
+    <name>mapreduce.job.userlog.retain.hours</name>
+    <value>24</value>
+    <description>The maximum amount of time a job's logs are retained.</description>
+  </property>
+
+  <!-- Enable task attempt counter output to history -->
+  <property>
+    <name>mapreduce.job.emit.task.counters</name>
+    <value>true</value>
+    <description>
+      This is set to true to emit task counters (for resource accounting)
+      in the history files.
+    </description>
+  </property>
+
+  <!-- ============================================================
+       MapReduce Resource Configuration
+       ============================================================ -->
+
+  <!-- Memory allocated to each mapper task -->
+  <property>
+    <name>mapreduce.map.memory.mb</name>
+    <value>1024</value>
+    <description>The amount of memory to request from the scheduler for each map task</description>
+  </property>
+
+  <!-- Memory allocated to each reducer task -->
+  <property>
+    <name>mapreduce.reduce.memory.mb</name>
+    <value>1024</value>
+    <description>The amount of memory to request from the scheduler for each reduce task</description>
+  </property>
+
+  <!-- Virtual CPU cores per mapper -->
+  <property>
+    <name>mapreduce.map.cpu.vcores</name>
+    <value>1</value>
+  </property>
+
+  <!-- Virtual CPU cores per reducer -->
+  <property>
+    <name>mapreduce.reduce.cpu.vcores</name>
+    <value>1</value>
+  </property>
+
+  <!-- ============================================================
+       Job Configuration
+       ============================================================ -->
+
+  <!-- Number of reduce tasks (for simple jobs like wordcount) -->
+  <property>
+    <name>mapreduce.job.reduces</name>
+    <value>1</value>
+    <description>The default number of reduce tasks per job</description>
+  </property>
+
+  <!-- Maximum number of mapper tasks per node -->
+  <property>
+    <name>mapreduce.tasktracker.map.tasks.maximum</name>
+    <value>4</value>
+  </property>
+
+  <!-- Maximum number of reducer tasks per node -->
+  <property>
+    <name>mapreduce.tasktracker.reduce.tasks.maximum</name>
+    <value>2</value>
+  </property>
+
+  <!-- ============================================================
+       Logging and Debugging (for troubleshooting)
+       ============================================================ -->
+
+  <!-- Enable detailed logging -->
+  <property>
+    <name>mapreduce.reduce.input.buffer.percent</name>
+    <value>0.70</value>
+  </property>
+
+  <!-- Output compression (optional) -->
+  <property>
+    <name>mapreduce.map.output.compress</name>
+    <value>false</value>
+    <description>Should the job outputs be compressed</description>
+  </property>
+
+  <!-- Compression codec -->
+  <property>
+    <name>mapreduce.map.output.compress.codec</name>
+    <value>org.apache.hadoop.hive.ql.io.RCFile$RCFileCompressionCodec</value>
+    <description>If the job outputs should be compressed, how should they be compressed</description>
+  </property>
+
+</configuration>

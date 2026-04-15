@@ -8,6 +8,7 @@ x-hadoop-common: &hadoop-common
     - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
     - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
     - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
     - ../agents/python:/opt/anode/agents
     - ../benchmarks:/opt/anode/benchmarks
 
@@ -24,6 +25,7 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
       - ../agents/python:/opt/anode/agents
       - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/start-namenode.sh"]
@@ -42,6 +44,7 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
       - ../agents/python:/opt/anode/agents
       - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
@@ -60,6 +63,7 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
       - ../agents/python:/opt/anode/agents
       - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
@@ -78,6 +82,7 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
       - ../agents/python:/opt/anode/agents
       - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
@@ -96,6 +101,7 @@ services:
       - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
       - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
       - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
+    - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
       - ../agents/python:/opt/anode/agents
       - ../benchmarks:/opt/anode/benchmarks
     command: ["/opt/hadoop/bin/hdfs", "datanode"]
