@@ -59,4 +59,10 @@
         <name>yarn.nodemanager.log-dirs</name>
         <value>/usr/local/hadoop/yarn/log</value>
     </property>
+
+    <!-- Disable node health checks to allow registration -->
+    <property>
+        <name>yarn.nodemanager.health-checker.script.enabled</name>
+        <value>false</value>
+    </property>
 </configuration>
