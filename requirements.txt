@@ -1,0 +1,4 @@
+# Simulator: no dependencies (standard library only).
+# Tests and charts:
+pytest
+matplotlib

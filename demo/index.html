@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANODE vs HR-Pro: Hadoop block placement simulator</title>
+<meta name="description" content="Interactive simulator comparing default HDFS, ANODE and HR-Pro block placement on a heterogeneous Hadoop cluster.">
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4;
+    --surface-1: #ffffff;
+    --border: #e2e2de;
+    --grid: #ececea;
+    --text-primary: #191919;
+    --text-secondary: #666666;
+    --series-1: #257de0;  /* vanilla */
+    --series-2: #f47230;  /* anode */
+    --series-3: #00b894;  /* hr-pro */
+    --critical: #d03b3b;
+    --empty: #e9e9e6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111111;
+      --surface-1: #191919;
+      --border: #2e2e2e;
+      --grid: #262626;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --series-1: #338ced;
+      --series-2: #e76624;
+      --series-3: #00a888;
+      --critical: #eb6263;
+      --empty: #2a2a2a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text-primary);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  p.lede { color: var(--text-secondary); margin: 0 0 24px; max-width: 760px; }
+  a { color: var(--series-1); }
+  .card {
+    background: var(--surface-1); border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px; margin-bottom: 20px;
+  }
+  .muted { color: var(--text-secondary); font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: end; }
+  .controls label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .04em; }
+  select, button {
+    font: inherit; padding: 8px 12px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+  }
+  button.primary { background: var(--text-primary); color: var(--surface-1); border-color: var(--text-primary); cursor: pointer; }
+  button { cursor: pointer; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button[aria-pressed="true"] { background: var(--text-primary); color: var(--surface-1); }
+
+  table.nodes { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; }
+  table.nodes th, table.nodes td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  table.nodes th { font-weight: 600; color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+  table.nodes input[type=range] { width: 120px; vertical-align: middle; }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; border: 1px solid var(--border); }
+  .badge.evict { color: var(--critical); border-color: var(--critical); }
+
+  .policies { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .policies { grid-template-columns: 1fr; } }
+  .policy h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  .policy .time { font-size: 32px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+  .policy .desc { font-size: 13px; color: var(--text-secondary); min-height: 40px; }
+  .nodecol { display: grid; grid-template-columns: 72px 1fr 46px; gap: 8px; align-items: center; margin: 6px 0; font-size: 13px; }
+  .blocks { display: flex; flex-wrap: wrap; gap: 2px; min-height: 14px; }
+  .blk { width: 12px; height: 12px; border-radius: 2px; }
+  .bar { height: 8px; border-radius: 0 4px 4px 0; }
+  .bartrack { background: var(--grid); border-radius: 4px; height: 8px; margin-top: 3px; }
+  .nodename { color: var(--text-secondary); }
+  .nodename.evicted { color: var(--critical); text-decoration: line-through; }
+  .reducer { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+
+  .chart { position: relative; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--text-primary); color: var(--surface-1);
+    padding: 6px 10px; border-radius: 6px; font-size: 12px; white-space: nowrap; opacity: 0; transition: opacity .1s;
+  }
+  .legend { display: flex; gap: 16px; font-size: 13px; margin: 8px 0 4px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  svg text { fill: var(--text-secondary); font-size: 12px; font-family: inherit; }
+  details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; margin-top: 8px; }
+  table.data { border-collapse: collapse; font-size: 13px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  table.data td, table.data th { padding: 4px 12px; border-bottom: 1px solid var(--grid); text-align: right; }
+  table.data td:first-child, table.data th:first-child { text-align: left; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+  .steps div { font-size: 14px; }
+  .steps b { display: block; margin-bottom: 4px; }
+  footer { color: var(--text-secondary); font-size: 13px; margin-top: 32px; }
+  code { font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>ANODE vs HR-Pro: smarter data placement for Hadoop</h1>
+  <p class="lede">
+    When one machine in a Hadoop cluster is slow, the whole job waits for it. This page simulates a 4-worker cluster and
+    shows how three HDFS block placement policies spread the data, and how long the job takes as a result.
+    Pick a scenario and a workload, then press <b>Run one job</b>.
+  </p>
+
+  <section class="card">
+    <div class="steps">
+      <div><b><span class="swatch" style="background:var(--series-1)"></span> Default HDFS</b>Every data block goes to a random node. Slow nodes get as much work as fast ones.</div>
+      <div><b><span class="swatch" style="background:var(--series-2)"></span> ANODE (Verma et al., 2025)</b>Learns each node's speed from past job logs and sends more blocks to faster nodes.</div>
+      <div><b><span class="swatch" style="background:var(--series-3)"></span> HR-Pro (our extension)</b>Checks live CPU, memory and disk load before the job, removes risky nodes from HDFS <i>and</i> YARN, and gives each node a fixed block quota.</div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="controls">
+      <div>
+        <label>Scenario</label>
+        <div class="seg" id="scenario">
+          <button data-s="test1" aria-pressed="false">Test 1</button>
+          <button data-s="test2" aria-pressed="true">Test 2</button>
+          <button data-s="custom" aria-pressed="false">Custom</button>
+        </div>
+      </div>
+      <div>
+        <label for="job">Workload</label>
+        <select id="job">
+          <option value="wordcount">WordCount (CPU-bound)</option>
+          <option value="kmeans">K-Means (CPU-bound)</option>
+          <option value="sort">Sort (I/O-bound)</option>
+          <option value="terasort">TeraSort (I/O-bound)</option>
+        </select>
+      </div>
+      <div><button class="primary" id="run">Run one job</button></div>
+      <div class="muted" id="scenarioText" style="flex:1;min-width:220px"></div>
+    </div>
+
+    <table class="nodes" id="nodeTable">
+      <thead><tr><th>Node</th><th>CPU speed</th><th>CPU load now</th><th>CPU load in ANODE's history</th><th>HR-Pro risk R</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="muted" style="margin:8px 0 0">R = 0.8·CPU + 0.1·memory + 0.1·disk for CPU-bound jobs, and 0.1·CPU + 0.1·memory + 0.8·disk for I/O-bound jobs. A node with R &gt; 0.30 is evicted.</p>
+  </section>
+
+  <section class="policies" id="policies"></section>
+
+  <section class="card" style="margin-top:20px">
+    <h2>Average job time over 300 runs</h2>
+    <p class="muted" style="margin:0">Same scenario, every workload. Lower is better.</p>
+    <div class="legend" id="legend"></div>
+    <div class="chart" id="chart"><div class="tooltip" id="tip"></div></div>
+    <details><summary>Show as a table</summary><div id="table"></div></details>
+  </section>
+
+  <section class="card">
+    <h2>About this simulation</h2>
+    <p class="muted" style="margin:0">
+      This is a simplified model for explaining the idea (one replica per block, two map slots per node, one reduce task).
+      It is not a benchmark. The measured results come from our 5-VM Hadoop 3.4.1 lab cluster and are in the
+      <a href="https://github.com/Tushar700181/ANODE-HRPro#results">project README</a>.
+      The same model is in <code>simulator/anode_sim.py</code> and gives the same numbers for the same seed.
+    </p>
+  </section>
+
+  <footer>
+    ANODE-HRPro by Tushar Venkat Challa and M. A. Jawad Ali Khan ·
+    <a href="https://github.com/Tushar700181/ANODE-HRPro">Source on GitHub</a>
+  </footer>
+</main>
+
+<script>
+// ---- Model (mirrors simulator/anode_sim.py) --------------------------------
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const RISK_THRESHOLD = 0.30, SLOTS = 2, SEC_PER_BLOCK = 4.0, OVERHEAD = 12.0;
+const WORKLOADS = {
+  wordcount: { name: "WordCount", profile: "cpu", cpu: 0.85, blocks: 24, reduce: 10 },
+  kmeans:    { name: "K-Means",   profile: "cpu", cpu: 0.90, blocks: 16, reduce: 6 },
+  sort:      { name: "Sort",      profile: "io",  cpu: 0.25, blocks: 12, reduce: 10 },
+  terasort:  { name: "TeraSort",  profile: "io",  cpu: 0.20, blocks: 24, reduce: 14 },
+};
+const RISK_W = { cpu: [0.8, 0.1, 0.1], io: [0.1, 0.1, 0.8] };
+const node = (name, o = {}) => Object.assign({ name, speed: 1, cpu: 0, mem: 0, io: 0, hcpu: 0, hio: 0 }, o);
+const SCENARIOS = {
+  test1: { text: "Test 1: worker1 is throttled to 50% CPU. Everything else is healthy.",
+           nodes: () => [node("worker1", { speed: 0.5 }), node("worker2"), node("worker3"), node("worker4")] },
+  test2: { text: "Test 2: worker1 is throttled, and worker3 started a CPU-heavy process after ANODE's history was recorded, so ANODE still thinks it is healthy.",
+           nodes: () => [node("worker1", { speed: 0.5 }), node("worker2"), node("worker3", { cpu: 1, mem: 0.2, io: 0.05 }), node("worker4")] },
+};
+const cpuCap = (s, l) => Math.max(0.05, s * (1 - 0.6 * l));
+const ioCap = l => Math.max(0.05, 1 - 0.8 * l);
+const secPerBlock = (n, j, hist) => SEC_PER_BLOCK * (j.cpu / cpuCap(n.speed, hist ? n.hcpu : n.cpu) + (1 - j.cpu) / ioCap(hist ? n.hio : n.io));
+function capacities(nodes, j) {
+  const ndt = nodes.map(n => secPerBlock(n, j, true)); const best = Math.min(...ndt);
+  return Object.fromEntries(nodes.map((n, i) => [n.name, best / ndt[i]]));
+}
+const risk = (n, p) => { const [a, b, g] = RISK_W[p]; return a * n.cpu + b * n.mem + g * n.io; };
+function hrproWeights(nodes, j) {
+  const c = capacities(nodes, j);
+  return Object.fromEntries(nodes.map(n => [n.name, risk(n, j.profile) > RISK_THRESHOLD ? 0 : c[n.name]]));
+}
+function quotas(w, btotal) {
+  const tot = Object.values(w).reduce((a, b) => a + b, 0);
+  const q = Object.fromEntries(Object.entries(w).map(([k, v]) => [k, Math.floor(v / tot * btotal + 0.5)]));
+  const drift = btotal - Object.values(q).reduce((a, b) => a + b, 0);
+  if (Math.abs(drift) <= 2) { const top = Object.keys(w).reduce((a, b) => w[b] > w[a] ? b : a); q[top] += drift; }
+  return q;
+}
+function cdfPick(w, rng) {
+  const tot = Object.values(w).reduce((a, b) => a + b, 0); const r = rng() * tot; let acc = 0, last = null;
+  for (const [k, v] of Object.entries(w)) { acc += v; last = k; if (r <= acc && v > 0) return k; }
+  return last;
+}
+function place(policy, nodes, j, rng) {
+  const names = nodes.map(n => n.name); const counts = Object.fromEntries(names.map(n => [n, 0]));
+  if (policy === "vanilla") for (let i = 0; i < j.blocks; i++) counts[names[Math.floor(rng() * names.length)]]++;
+  else if (policy === "anode") { const c = capacities(nodes, j); for (let i = 0; i < j.blocks; i++) counts[cdfPick(c, rng)]++; }
+  else {
+    const w = hrproWeights(nodes, j), q = quotas(w, j.blocks);
+    for (let i = 0; i < j.blocks; i++) {
+      const el = Object.fromEntries(Object.entries(w).filter(([k, v]) => counts[k] < q[k] && v > 0));
+      counts[cdfPick(Object.keys(el).length ? el : w, rng)]++;
+    }
+  }
+  return counts;
+}
+function runJob(policy, nodes, j, rng) {
+  const blocks = place(policy, nodes, j, rng); const finish = {};
+  for (const n of nodes) finish[n.name] = Math.ceil(blocks[n.name] / SLOTS) * secPerBlock(n, j, false);
+  const mapEnd = Math.max(...Object.values(finish));
+  let pool = nodes;
+  if (policy === "hrpro") { const w = hrproWeights(nodes, j); pool = nodes.filter(n => w[n.name] > 0); }
+  const reducer = pool[Math.floor(rng() * pool.length)];
+  const red = j.reduce / cpuCap(reducer.speed, reducer.cpu);
+  return { seconds: OVERHEAD + mapEnd + red, blocks, finish, mapEnd, reducer: reducer.name, reduceS: red };
+}
+function simulate(jobKey, nodes, runs = 300, seed = 42) {
+  const out = {};
+  for (const p of ["vanilla", "anode", "hrpro"]) {
+    const rng = mulberry32(seed); let s = 0;
+    for (let i = 0; i < runs; i++) s += runJob(p, nodes, WORKLOADS[jobKey], rng).seconds;
+    out[p] = s / runs;
+  }
+  return out;
+}
+
+// ---- UI -------------------------------------------------------------------
+const POL = [
+  { key: "vanilla", name: "Default HDFS", color: "var(--series-1)", desc: "Random placement. The slow node gets a full share." },
+  { key: "anode", name: "ANODE", color: "var(--series-2)", desc: "Weighted by past job logs. Blind to load that started after them." },
+  { key: "hrpro", name: "HR-Pro", color: "var(--series-3)", desc: "Live risk check, HDFS + YARN eviction, fixed block quotas." },
+];
+let scenario = "test2", nodes = SCENARIOS.test2.nodes(), seed = 7;
+const $ = id => document.getElementById(id);
+
+function renderNodeTable() {
+  const j = WORKLOADS[$("job").value]; const custom = scenario === "custom";
+  const pct = v => Math.round(v * 100) + "%";
+  const slider = (i, f, v) => custom
+    ? `<input type="range" min="${f === "speed" ? 20 : 0}" max="100" value="${Math.round(v * 100)}" data-i="${i}" data-f="${f}" aria-label="${nodes[i].name} ${f}"> ${pct(v)}`
+    : pct(v);
+  $("nodeTable").tBodies[0].innerHTML = nodes.map((n, i) => {
+    const r = risk(n, j.profile); const ev = r > RISK_THRESHOLD;
+    return `<tr><td>${n.name}</td><td>${slider(i, "speed", n.speed)}</td><td>${slider(i, "cpu", n.cpu)}</td><td>${slider(i, "hcpu", n.hcpu)}</td>
+      <td>${r.toFixed(2)} ${ev ? '<span class="badge evict">✕ evicted</span>' : '<span class="badge">✓ kept</span>'}</td></tr>`;
+  }).join("");
+  $("nodeTable").querySelectorAll("input").forEach(el => el.addEventListener("input", e => {
+    const n = nodes[+e.target.dataset.i]; n[e.target.dataset.f] = +e.target.value / 100;
+    if (e.target.dataset.f === "cpu") n.mem = 0.2 * n.cpu;
+    renderNodeTable(); runOne(false); renderChart();
+  }));
+  $("scenarioText").textContent = custom ? "Custom: drag the sliders. Set \"CPU load now\" higher than the history to see why live telemetry matters." : SCENARIOS[scenario].text;
+}
+
+function runOne(next = true) {
+  if (next) seed++;
+  const j = WORKLOADS[$("job").value];
+  const w = hrproWeights(nodes, j);
+  const results = POL.map(p => ({ p, r: runJob(p.key, nodes, j, mulberry32(seed)) }));
+  const maxT = Math.max(...results.map(x => x.r.mapEnd));
+  $("policies").innerHTML = results.map(({ p, r }) => `
+    <article class="card policy">
+      <h3><span class="swatch" style="background:${p.color}"></span>${p.name}</h3>
+      <div class="time">${r.seconds.toFixed(1)} s</div>
+      <div class="desc">${p.desc}</div>
+      ${nodes.map(n => {
+        const ev = p.key === "hrpro" && w[n.name] === 0;
+        return `<div class="nodecol">
+          <span class="nodename ${ev ? "evicted" : ""}">${n.name}</span>
+          <div><div class="blocks" title="${r.blocks[n.name]} blocks">${
+            Array.from({ length: r.blocks[n.name] }, () => `<span class="blk" style="background:${p.color}"></span>`).join("") ||
+            (ev ? '<span class="muted" style="font-size:12px">evicted</span>' : "")}</div>
+            <div class="bartrack"><div class="bar" style="width:${(r.finish[n.name] / maxT * 100).toFixed(1)}%;background:${p.color}"></div></div></div>
+          <span class="muted">${ev ? "–" : r.finish[n.name].toFixed(0) + " s"}</span></div>`;
+      }).join("")}
+      <div class="reducer">Squares = data blocks. Bar = map phase time. Reduce task ran on ${r.reducer} (${r.reduceS.toFixed(0)} s).</div>
+    </article>`).join("");
+}
+
+function renderChart() {
+  const jobs = Object.keys(WORKLOADS); const data = jobs.map(k => ({ k, ...simulate(k, nodes) }));
+  const W = 960, H = 280, m = { l: 44, r: 12, t: 12, b: 32 };
+  const peak = Math.max(...data.flatMap(d => POL.map(p => d[p.key])));
+  const step = [10, 20, 25, 50, 100].find(s => peak / s <= 5) || 100;
+  const max = Math.ceil(peak / step) * step;
+  const gw = (W - m.l - m.r) / jobs.length, bw = Math.min(36, (gw - 40) / 3);
+  const y = v => m.t + (H - m.t - m.b) * (1 - v / max);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Average job time per policy and workload">`;
+  for (let v = 0; v <= max; v += step) svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}s</text>`;
+  data.forEach((d, i) => {
+    const gx = m.l + i * gw + (gw - (bw * 3 + 4)) / 2;
+    POL.forEach((p, pi) => {
+      const x = gx + pi * (bw + 2), top = y(d[p.key]), h = y(0) - top;
+      svg += `<path d="M${x},${y(0)} V${top + 4} q0,-4 4,-4 H${x + bw - 4} q4,0 4,4 V${y(0)} Z" fill="${p.color}"/>`;
+      svg += `<rect x="${x - 1}" y="${m.t}" width="${bw + 2}" height="${y(0) - m.t}" fill="transparent" data-tip="${WORKLOADS[d.k].name} · ${p.name}: ${d[p.key].toFixed(1)} s"/>`;
+    });
+    svg += `<text x="${m.l + i * gw + gw / 2}" y="${H - 10}" text-anchor="middle" style="fill:var(--text-primary)">${WORKLOADS[d.k].name}</text>`;
+  });
+  svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(0)}" y2="${y(0)}" stroke="var(--text-secondary)"/></svg>`;
+  const chart = $("chart"); chart.querySelector("svg")?.remove(); chart.insertAdjacentHTML("beforeend", svg);
+  const tip = $("tip");
+  chart.querySelectorAll("[data-tip]").forEach(el => {
+    el.addEventListener("mousemove", e => { const b = chart.getBoundingClientRect(); tip.textContent = el.dataset.tip; tip.style.left = (e.clientX - b.left + 12) + "px"; tip.style.top = (e.clientY - b.top - 28) + "px"; tip.style.opacity = 1; });
+    el.addEventListener("mouseleave", () => tip.style.opacity = 0);
+  });
+  $("table").innerHTML = `<table class="data"><tr><th>Workload</th>${POL.map(p => `<th>${p.name}</th>`).join("")}<th>ANODE vs default</th><th>HR-Pro vs ANODE</th></tr>${
+    data.map(d => `<tr><td>${WORKLOADS[d.k].name}</td>${POL.map(p => `<td>${d[p.key].toFixed(1)} s</td>`).join("")}
+      <td>${((d.vanilla - d.anode) / d.vanilla * 100).toFixed(1)}%</td><td>${((d.anode - d.hrpro) / d.anode * 100).toFixed(1)}%</td></tr>`).join("")}</table>`;
+}
+
+$("legend").innerHTML = POL.map(p => `<span><span class="swatch" style="background:${p.color}"></span>${p.name}</span>`).join("");
+$("scenario").addEventListener("click", e => {
+  const s = e.target.dataset.s; if (!s) return; scenario = s;
+  $("scenario").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.s === s));
+  if (s !== "custom") nodes = SCENARIOS[s].nodes();
+  renderNodeTable(); runOne(false); renderChart();
+});
+$("job").addEventListener("change", () => { renderNodeTable(); runOne(false); });
+$("run").addEventListener("click", () => runOne(true));
+renderNodeTable(); runOne(false); renderChart();
+</script>
+</body>
+</html>

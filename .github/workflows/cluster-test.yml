@@ -1,0 +1,54 @@
+name: Hadoop cluster test
+
+# Boots the lightweight Docker cluster (1 master + 2 workers) with the patched
+# HDFS placement policy, checks that ANODE puts blocks where it should, and runs
+# a real MapReduce WordCount job. Free on GitHub-hosted runners for public repos.
+
+on:
+  push:
+    paths: ["docker/**", "patches/**", "config/**", "agents/**", "scripts/smoke_test.sh", ".github/workflows/cluster-test.yml"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Hadoop download
+        uses: actions/cache@v4
+        with:
+          path: docker/hadoop-3.4.1.tar.gz
+          key: hadoop-3.4.1
+
+      - name: Download Hadoop 3.4.1
+        run: ./docker/get-hadoop.sh
+
+      - name: Build image (compiles the Java placement policy)
+        run: docker compose -f docker/docker-compose.yml build
+
+      - name: Start cluster
+        run: docker compose -f docker/docker-compose.yml up -d
+
+      - name: Smoke test
+        run: ./scripts/smoke_test.sh | tee smoke.log
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo '## Hadoop cluster test'
+            echo '```'
+            sed 's/\x1b\[[0-9;]*m//g' smoke.log 2>/dev/null | tail -30
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f docker/docker-compose.yml logs --tail 200
+
+      - name: Stop cluster
+        if: always()
+        run: docker compose -f docker/docker-compose.yml down -v

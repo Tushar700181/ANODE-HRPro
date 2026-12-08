@@ -1,126 +1,82 @@
-#version: '3.8'
+# Lightweight ANODE / HR-Pro cluster: 1 master + 2 workers (~4-5 GB RAM).
+#
+#   ./docker/get-hadoop.sh            # once: downloads Hadoop 3.4.1 (~1 GB)
+#   docker compose -f docker/docker-compose.yml up -d --build
+#   ./scripts/smoke_test.sh           # proves placement policy + runs WordCount
+#
+# worker1 is limited to half a CPU to act as the slow "straggler" node, like
+# the throttled worker in the lab tests. The original 4-worker lab layout is in
+# docker-compose.full.yml.
 
-x-hadoop-common: &hadoop-common
-  build: 
+x-hadoop: &hadoop
+  image: anode-hadoop:dev
+  build:
     context: ..
     dockerfile: docker/Dockerfile
-  volumes:
-    - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
-    - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
-    - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
-    - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
-    - ../agents/python:/opt/anode/agents
-    - ../benchmarks:/opt/anode/benchmarks
+  environment:
+    HADOOP_HEAPSIZE_MAX: 384m
 
 services:
-  namenode:
-    <<: *hadoop-common
-    container_name: namenode
+  hadoop-master:
+    <<: *hadoop
+    container_name: hadoop-master
     hostname: hadoop-master
     ports:
-      - "9870:9870"
-      - "8088:8088"
-      - "19888:19888"
+      - "9870:9870"   # HDFS web UI
+      - "8088:8088"   # YARN web UI
+      - "19888:19888" # Job history UI
     volumes:
-      - namenode_data:/opt/hadoop/data/name
-      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
-      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
-      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
-      - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
-      - ../agents/python:/opt/anode/agents
-      - ../benchmarks:/opt/anode/benchmarks
-    command: |
-      /bin/bash -c '
-      if [ ! -f /opt/hadoop/data/name/current/VERSION ]; then
-        echo "Formatting namenode..."
-        /opt/hadoop/bin/hdfs namenode -format -force
-      fi
-      /opt/hadoop/bin/hdfs namenode &
-      sleep 10
-      /opt/hadoop/bin/yarn --daemon start resourcemanager &
-      /opt/hadoop/bin/mapred --daemon start historyserver
-      wait
-      '
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ../agents/python:/opt/anode/agents:ro
+      - namenode_data:/opt/hadoop/data
+      - anode_weights:/home/hadoop
+    command: >
+      bash -c '
+      mkdir -p /home/hadoop;
+      [ -f /opt/hadoop/data/name/current/VERSION ] || hdfs namenode -format -force -nonInteractive;
+      hdfs namenode &
+      yarn resourcemanager &
+      mapred historyserver &
+      wait -n'
+    healthcheck:
+      test: ["CMD-SHELL", "hdfs dfsadmin -safemode get | grep -q OFF"]
+      interval: 10s
+      retries: 30
 
-  worker-1:
-    <<: *hadoop-common
-    container_name: worker-1
+  hadoop-worker1:
+    <<: *hadoop
+    container_name: hadoop-worker1
     hostname: hadoop-worker1
-    deploy:
-      resources:
-        limits:
-          cpus: '0.3'
-          memory: 1G
+    cpus: 0.5
     volumes:
-      - worker1_data:/opt/hadoop/data/data
-      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
-      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
-      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
-      - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
-      - ../agents/python:/opt/anode/agents
-      - ../benchmarks:/opt/anode/benchmarks
-    command: /bin/bash -c 'sleep 15 && /opt/hadoop/bin/hdfs datanode & /opt/hadoop/bin/yarn --daemon start nodemanager && wait'
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ../agents/python:/opt/anode/agents:ro
+      - worker1_data:/opt/hadoop/data
+    depends_on: [hadoop-master]
+    command: bash -c 'sleep 10; hdfs datanode & yarn nodemanager & wait -n'
 
-  worker-2:
-    <<: *hadoop-common
-    container_name: worker-2
+  hadoop-worker2:
+    <<: *hadoop
+    container_name: hadoop-worker2
     hostname: hadoop-worker2
-    deploy:
-      resources:
-        limits:
-          cpus: '0.7'
-          memory: 2G
     volumes:
-      - worker2_data:/opt/hadoop/data/data
-      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
-      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
-      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
-      - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
-      - ../agents/python:/opt/anode/agents
-      - ../benchmarks:/opt/anode/benchmarks
-    command: /bin/bash -c 'sleep 15 && /opt/hadoop/bin/hdfs datanode & /opt/hadoop/bin/yarn --daemon start nodemanager && wait'
-
-  worker-3:
-    <<: *hadoop-common
-    container_name: worker-3
-    hostname: hadoop-worker3
-    deploy:
-      resources:
-        limits:
-          cpus: '0.9'
-          memory: 4G
-    volumes:
-      - worker3_data:/opt/hadoop/data/data
-      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
-      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
-      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
-      - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
-      - ../agents/python:/opt/anode/agents
-      - ../benchmarks:/opt/anode/benchmarks
-    command: /bin/bash -c 'sleep 15 && /opt/hadoop/bin/hdfs datanode & /opt/hadoop/bin/yarn --daemon start nodemanager && wait'
-
-  worker-4:
-    <<: *hadoop-common
-    container_name: worker-4
-    hostname: hadoop-worker4
-    deploy:
-      resources:
-        limits:
-          cpus: '1.2'
-          memory: 6G
-    volumes:
-      - worker4_data:/opt/hadoop/data/data
-      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml
-      - ../config/hadoop/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml
-      - ../config/hadoop/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml
-      - ../config/hadoop/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml
-      - ../agents/python:/opt/anode/agents
-      - ../benchmarks:/opt/anode/benchmarks
-    command: /bin/bash -c 'sleep 15 && /opt/hadoop/bin/hdfs datanode & /opt/hadoop/bin/yarn --daemon start nodemanager && wait'
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ../agents/python:/opt/anode/agents:ro
+      - worker2_data:/opt/hadoop/data
+    depends_on: [hadoop-master]
+    command: bash -c 'sleep 10; hdfs datanode & yarn nodemanager & wait -n'
 
 volumes:
   namenode_data:
   worker1_data:
   worker2_data:
-  worker3_data:
-  worker4_data:
+  anode_weights:

@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  python:
+    name: Lint + simulator tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install flake8 pytest
+      - name: Lint (syntax errors and undefined names)
+        run: flake8 --count --select=E9,F63,F7,F82 --show-source --statistics agents/python benchmarks simulator tests
+      - name: Lint simulator (full style check)
+        run: flake8 --max-line-length 120 simulator tests
+      - name: Simulator tests
+        run: pytest -q tests
+      - name: Simulator output
+        run: python simulator/anode_sim.py --all --scenario test1 && python simulator/anode_sim.py --all --scenario test2
