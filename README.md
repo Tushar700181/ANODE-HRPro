@@ -12,8 +12,9 @@ This project **implements the ANODE paper** (Verma et al., IEEE Access 2025) ins
 
 | | |
 |---|---|
-| **Measured on a real cluster** | ANODE: **19% faster** than default Hadoop on average (up to 30% on K-Means). HR-Pro: a further **11% faster** than ANODE when a node is overloaded mid-run (up to 20% on WordCount). |
-| **Built with** | Java (custom HDFS `BlockPlacementPolicy`), Python (monitoring agents, benchmarks), Hadoop 3.4.1 HDFS + YARN + MapReduce, HiBench workloads, Docker, GitHub Actions |
+| **What it does** | Replaces HDFS's default block placement with a capacity-weighted policy (ANODE), then adds live load checks, YARN eviction and fixed block quotas (HR-Pro) |
+| **Verified** | The placement policy runs inside real Hadoop 3.4.1 and is tested on every change by a Docker cluster test on GitHub Actions |
+| **Built with** | Java (custom HDFS `BlockPlacementPolicy`), Python (monitoring agents, benchmark drivers), Hadoop 3.4.1 HDFS + YARN + MapReduce, Apache Mahout, Docker, GitHub Actions |
 | **Try it** | [Interactive demo](https://tushar700181.github.io/ANODE-HRPro/) in the browser · Python simulator · Dockerised mini cluster |
 
 [![Interactive demo](docs/images/demo.png)](https://tushar700181.github.io/ANODE-HRPro/)
@@ -31,44 +32,24 @@ This project **implements the ANODE paper** (Verma et al., IEEE Access 2025) ins
 
 ## Results
 
-All numbers are wall-clock job times measured on our 5-VM Hadoop cluster (details in [Lab setup](#lab-setup) and the
-full [project report](docs/HR-Pro_report.pdf)).
+### Verified: placement in real HDFS
 
-### Test 1: Default Hadoop vs ANODE
+The [Hadoop cluster test](https://github.com/Tushar700181/ANODE-HRPro/actions/workflows/cluster-test.yml) builds
+Hadoop 3.4.1 with our policy, uploads the same 16-block file twice and counts where each block landed:
 
-Worker 1 is throttled to 50% CPU to create a straggler node.
+| Policy | Slow worker (capacity 0.25) | Fast worker (capacity 1.0) |
+|---|--:|--:|
+| Default HDFS | random (e.g. 7) | random (e.g. 9) |
+| ANODE quota | **3** (= round(0.25 / 1.25 × 16)) | **13** |
 
-![Test 1 chart](docs/images/test1_vanilla_vs_anode.png)
+The ANODE split is exact on every run, and a MapReduce WordCount job then runs on that data. See
+[Try it yourself](#try-it-yourself) to run it on your own machine.
 
-### Test 2: ANODE vs HR-Pro
+### Lab benchmarks
 
-Worker 1 is still throttled, **and** worker 3 is hit with a CPU-burning process *after* ANODE learned its history,
-so ANODE still thinks worker 3 is healthy.
-
-![Test 2 chart](docs/images/test2_anode_vs_hrpro.png)
-
-| Benchmark | Type | Default (s) | ANODE (s) | Gain | ANODE (s) | HR-Pro (s) | Gain |
-|---|---|--:|--:|--:|--:|--:|--:|
-| WordCount | CPU | 55 | 39 | **29%** | 133 | 107 | **20%** |
-| K-Means | CPU | 70 | 49 | **30%** | 33 | 27 | **18%** |
-| Bayesian | CPU | 143 | 119 | 17% | 145 | 139 | 4% |
-| Sort | I/O | 58 | 47 | 19% | 59 | 51 | 14% |
-| TeraSort | I/O | 83 | 70 | 16% | 85 | 77 | 9% |
-| Sleep | synthetic | 69 | 67 | 3% | 70 | 71 | -1% |
-| **Average** | | | | **19%** | | | **11%** |
-
-*Test 1 columns on the left, Test 2 on the right. Sleep does almost no data processing, so placement cannot help it;
-it is kept as a control.*
-
-**What stands out**
-
-- **Workload awareness works.** In Test 2, worker 3's CPU is at 100%. For CPU-heavy WordCount its risk score is
-  R = 0.83, so HR-Pro evicts it. For disk-heavy TeraSort the same node scores R = 0.16, so HR-Pro keeps using it.
-  Same machine, opposite decision, both correct.
-- **Eviction has to cover YARN too.** Removing a node from HDFS alone is not enough, because YARN can still schedule
-  tasks there. Evicting it from both is where WordCount's 133 s → 107 s comes from.
-- **Quotas fix small jobs.** Random weighted placement can pile a small file's blocks onto one node. Fixed per-node
-  quotas removed that (Sort 59 s → 51 s).
+Job-time benchmarks were run on our college VM cluster with the drivers in [`benchmarks/`](benchmarks/)
+(for example `demo_vanilla_vs_anode.py` and `demo_anode_vs_hrpro.py`). They are being re-run with the full output
+saved, and the job times will be added here together with the raw logs.
 
 ## How it works
 
@@ -80,10 +61,10 @@ to a node chosen with probability `Cᵢ / ΣC`, so faster nodes store, and there
 
 **HR-Pro (our extension).** ANODE only knows the past. HR-Pro adds four things:
 
-1. **Live telemetry.** Before each job, read CPU, memory and disk load from `/proc` on every worker and compute a
-   risk score `R = α·CPU + β·memory + γ·disk`.
-2. **Workload-aware weights.** CPU-bound jobs use `R = 0.8·CPU + 0.1·mem + 0.1·disk`. I/O-bound jobs use
-   `R = 0.1·CPU + 0.1·mem + 0.8·disk`.
+1. **Live telemetry.** Before each job, read CPU, memory and I/O-wait on every worker (`psutil`) and compute a
+   risk score `R = α·CPU + β·memory + γ·IO-wait`.
+2. **Workload-aware weights.** CPU-bound jobs use `R = 0.65·CPU + 0.30·mem + 0.05·IO`. I/O-bound jobs use
+   `R = 0.10·CPU + 0.20·mem + 0.70·IO` (see [`worker_health.py`](agents/python/worker_health.py)).
 3. **Cross-layer eviction.** If `R > 0.30`, the node's HDFS weight is set to 0 *and* its YARN capacity is set to
    0 vCores, so neither data nor tasks go there.
 4. **Deterministic block quotas.** Each node gets exactly `round(Cᵢ / ΣC × Btotal)` blocks, where
@@ -101,8 +82,8 @@ Three ways, from 10 seconds to 10 minutes.
 Open **https://tushar700181.github.io/ANODE-HRPro/**. Pick a scenario and a workload, press *Run one job*, and watch
 where each policy puts the blocks. The *Custom* scenario lets you overload any node yourself.
 
-The demo runs a simplified model of the cluster so the idea is easy to see. It is a teaching tool, not a benchmark;
-the measured numbers are the ones above.
+The demo runs a simplified model of the cluster so the idea is easy to see. It is a teaching tool, not a benchmark:
+its times are simulated, not measured.
 
 ### 2. Python simulator (Python 3.9+, no packages needed)
 
@@ -114,7 +95,7 @@ python simulator/anode_sim.py --all --scenario test2
 
 ```text
 Scenario test2: worker1 throttled to 50% CPU, worker3 CPU-stressed after history was recorded
-  worker3: risk(cpu job)=0.83  risk(io job)=0.16
+  worker3: risk(cpu job)=0.71  risk(io job)=0.18
 job          vanilla     anode     hrpro   anode vs vanilla  hrpro vs anode
 kmeans         46.3s     47.2s     35.9s             -1.9%           23.9%
 wordcount      61.2s     62.8s     47.4s             -2.7%           24.6%
@@ -161,13 +142,13 @@ The original 4-worker layout used for development is in [`docker/docker-compose.
 
 ## Lab setup
 
-The measured results come from a VMware cluster in our college lab:
+The system was developed on a VM cluster in our college lab:
 
-- 5 Ubuntu 20.04 VMs: 1 master (NameNode, ResourceManager, JobHistory Server) and 4 workers (DataNode + NodeManager)
+- Ubuntu 20.04 VMs: 1 master (NameNode, ResourceManager, JobHistory Server) and 4 workers (DataNode + NodeManager)
 - Hadoop 3.4.1, Java 11, HDFS replication 3
-- Workloads from the HiBench suite: WordCount, Sort, TeraSort, K-Means, Bayesian, Sleep
-- Straggler created by limiting worker 1 to 50% CPU (Test 1); in Test 2, worker 3 additionally runs a CPU stress process
-- Each benchmark run under each policy, comparing wall-clock job time
+- Workloads: Hadoop's example jobs (WordCount, Sort, TeraSort, Sleep, Grep) and Apache Mahout (K-Means, Naive Bayes),
+  the same workload types the ANODE paper uses
+- Straggler: worker 1 capped at 50% CPU; for HR-Pro tests, worker 3 additionally runs CPU stress (`yes` loops)
 
 Benchmark drivers are in [`benchmarks/`](benchmarks/) (for example `anode_vs_hrpro_benchmark.py` and
 `demo_anode_vs_hrpro.py`), Hadoop configs in [`config/hadoop/`](config/hadoop/), and lab helper scripts in
@@ -183,9 +164,9 @@ config/hadoop/     Hadoop configs and per-workload node weights from the lab clu
 docker/            Dockerfile and compose files for the mini and full clusters
 simulator/         Dependency-free simulator of the three placement policies
 demo/              Interactive web demo (GitHub Pages)
-scripts/           Smoke test, result charts, lab helper scripts
+scripts/           Smoke test and lab helper scripts
 tests/             Simulator tests
-docs/              Project report (PDF), design notes, images; dev-notes/ holds working notes
+docs/              Design notes and images; dev-notes/ holds working notes
 ```
 
 ## Paper and credits
@@ -193,4 +174,3 @@ docs/              Project report (PDF), design notes, images; dev-notes/ holds 
 - **Paper:** V. P. Verma, S. Kumar and N. S. Naik, "Adaptive Node-Oriented Data Placement for Heterogeneous Hadoop
   Clusters," *IEEE Access*, 2025. [doi:10.1109/ACCESS.2025.3565759](https://doi.org/10.1109/ACCESS.2025.3565759)
 - **Implementation and HR-Pro extension:** Tushar Venkat Challa and M. A. Jawad Ali Khan, Big Data Systems project, 2026.
-  Full write-up: [docs/HR-Pro_report.pdf](docs/HR-Pro_report.pdf).

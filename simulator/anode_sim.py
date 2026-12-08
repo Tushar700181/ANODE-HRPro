@@ -15,8 +15,7 @@ compare three HDFS block placement policies without running Hadoop:
 
 The model is deliberately simple (one replica per block, map tasks run where
 their block lives, one reduce wave). It is a teaching tool that shows *why*
-the policies behave differently. The measured numbers in the README come from
-the real 5-VM lab cluster, not from this file.
+the policies behave differently. Its numbers are not benchmark results.
 
 The web demo (demo/index.html) implements the same model in JavaScript and
 uses the same random number generator, so a given seed gives the same result
@@ -91,7 +90,7 @@ WORKLOADS = {
 
 
 def test1_cluster() -> list[Node]:
-    """Test 1 from the report: worker1 throttled to 50 % CPU."""
+    """Scenario modelled on lab Test 1: worker1 throttled to 50 % CPU."""
     return [
         Node("worker1", cpu_speed=0.5),
         Node("worker2"),
@@ -101,7 +100,7 @@ def test1_cluster() -> list[Node]:
 
 
 def test2_cluster() -> list[Node]:
-    """Test 2 from the report: worker1 throttled to 50 % CPU, and worker3
+    """Scenario modelled on lab Test 2: worker1 throttled to 50 % CPU, and worker3
     sabotaged with a CPU-burning process *after* ANODE's history was recorded."""
     return [
         Node("worker1", cpu_speed=0.5),
@@ -151,7 +150,8 @@ def anode_capacities(nodes: list[Node], job: Workload) -> dict[str, float]:
 # HR-Pro: live risk score and workload-aware weights
 # ---------------------------------------------------------------------------
 
-RISK_WEIGHTS = {"cpu": (0.80, 0.10, 0.10), "io": (0.10, 0.10, 0.80)}
+# Same alpha/beta/gamma as agents/python/worker_health.py
+RISK_WEIGHTS = {"cpu": (0.65, 0.30, 0.05), "io": (0.10, 0.20, 0.70)}
 
 
 def risk(node: Node, profile: str) -> float:
