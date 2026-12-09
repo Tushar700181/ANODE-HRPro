@@ -14,7 +14,7 @@ This project **implements the ANODE paper** (Verma et al., IEEE Access 2025) ins
 |---|---|
 | **What it does** | Replaces HDFS's default block placement with a capacity-weighted policy (ANODE), then adds live load checks, YARN eviction and fixed block quotas (HR-Pro) |
 | **Verified** | The placement policy runs inside real Hadoop 3.4.1 and is tested on every change by a Docker cluster test on GitHub Actions |
-| **Benchmarked** | 124 real Hadoop jobs on GitHub Actions with all logs published. Honest result: no speed-up on a single-host testbed (see [Results](#results)) |
+| **Benchmarked** | 316 real Hadoop jobs on GitHub Actions with all logs published. Honest result: ANODE was 6–10% faster on read-heavy WordCount over a slow network, slower on write-heavy TeraSort, and HR-Pro did not beat ANODE (see [Results](#results)) |
 | **Built with** | Java (custom HDFS `BlockPlacementPolicy`), Python (monitoring agents, benchmark drivers), Hadoop 3.4.1 HDFS + YARN + MapReduce, Apache Mahout, Docker, GitHub Actions |
 | **Try it** | [Interactive demo](https://tushar700181.github.io/ANODE-HRPro/) in the browser · Python simulator · Dockerised mini cluster |
 
@@ -51,39 +51,66 @@ The ANODE split is exact on every run, and a MapReduce WordCount job then runs o
 We benchmark every policy on a Docker cluster that runs on a free GitHub-hosted machine (4 cores, 16 GB):
 1 master + 3 workers, each pinned to its own CPU core. Worker 1 gets half a core (the slow node). In the
 *overload* scenario, worker 3 also runs two CPU-burning processes that start **after** ANODE learned its history.
-Each job runs 4 times per policy, in rotating order. The workflow is
+Each job runs 4 times per policy, in rotating order. Run 3 adds a per-worker network cap (`tc`). The workflow is
 [`benchmark.yml`](.github/workflows/benchmark.yml) and the driver is
 [`scripts/bench/run_bench.py`](scripts/bench/run_bench.py). Every command and its output are saved.
 
-**Latest run** ([run 2](results/run-2/), [GitHub Actions log](https://github.com/Tushar700181/ANODE-HRPro/actions/runs/48329816575)),
-mean job time in seconds, lower is better:
+**Run 3: with a limited network** ([plan, written before the results](docs/benchmark-run3-plan.md),
+[GitHub Actions log](https://github.com/Tushar700181/ANODE-HRPro/actions/runs/48372679593)).
+Runs 1 and 2 had no network limit, so reading a block from another node was nearly free. Run 3 caps each
+worker's outgoing bandwidth (none, 100 Mbit/s, 25 Mbit/s), uses bigger inputs (WordCount 512 MB, TeraSort
+4 M rows) and reports every cap. Mean job time in seconds ± standard deviation, 4 runs each, lower is better:
+
+**No cap** ([data](results/run-3-net0/))
 
 | Scenario | Job | Default HDFS | ANODE | HR-Pro v1 | HR-Pro v2 |
 |---|---|--:|--:|--:|--:|
-| Slow node | WordCount | 63.0 ± 8.5 | 60.6 ± 3.0 | 67.3 ± 12.3 | 71.5 ± 1.5 |
-| Slow node | TeraSort | 45.2 ± 1.3 | 46.4 ± 1.3 | 45.8 ± 0.4 | 43.5 ± 1.9 |
-| Slow node + overload | WordCount | 70.5 ± 4.8 | 69.7 ± 5.3 | 101.8 ± 4.1 | 93.2 ± 15.3 |
-| Slow node + overload | TeraSort | 53.3 ± 4.1 | 51.2 ± 4.0 | 53.0 ± 1.6 | 54.1 ± 7.7 |
+| Slow node | WordCount | 132.2 ± 6.4 | 128.1 ± 2.5 | 128.8 ± 7.2 | 129.5 ± 9.4 |
+| Slow node | TeraSort | 96.8 ± 9.4 | 91.9 ± 2.0 | 97.4 ± 4.8 | 91.1 ± 9.0 |
+| Slow node + overload | WordCount | 145.7 ± 7.4 | 144.8 ± 14.6 | 214.0 ± 7.3 | 192.4 ± 23.4 |
+| Slow node + overload | TeraSort | 113.9 ± 11.5 | 111.6 ± 5.5 | 114.5 ± 9.4 | 108.5 ± 6.2 |
 
-[Run 1](results/run-1/) (5 repeats, without v2) gave the same picture.
+**100 Mbit/s** ([data](results/run-3-net100/))
+
+| Scenario | Job | Default HDFS | ANODE | HR-Pro v1 | HR-Pro v2 |
+|---|---|--:|--:|--:|--:|
+| Slow node | WordCount | 107.9 ± 3.6 | 105.5 ± 2.3 | 107.1 ± 4.1 | 106.3 ± 7.2 |
+| Slow node | TeraSort | 86.7 ± 6.5 | 94.7 ± 5.1 | 99.8 ± 8.4 | 110.3 ± 13.3 |
+| Slow node + overload | WordCount | 122.5 ± 5.2 | 125.0 ± 6.7 | 174.4 ± 2.3 | 158.1 ± 23.1 |
+| Slow node + overload | TeraSort | 90.6 ± 6.7 | 103.0 ± 6.9 | 97.9 ± 3.4 | 102.0 ± 2.9 |
+
+**25 Mbit/s** ([data](results/run-3-net25/))
+
+| Scenario | Job | Default HDFS | ANODE | HR-Pro v1 | HR-Pro v2 |
+|---|---|--:|--:|--:|--:|
+| Slow node | WordCount | 111.8 ± 6.8 | 100.5 ± 3.2 | 102.3 ± 2.6 | 121.6 ± 16.2 |
+| Slow node | TeraSort | 94.9 ± 10.4 | 164.1 ± 11.3 | 168.2 ± 51.2 | 160.2 ± 24.5 |
+| Slow node + overload | WordCount | 129.5 ± 9.3 | 121.8 ± 4.9 | 164.8 ± 1.6 | 165.1 ± 17.6 |
+| Slow node + overload | TeraSort | 102.8 ± 9.1 | 161.1 ± 13.2 | 152.6 ± 10.0 | 161.6 ± 19.3 |
+
+Earlier runs without a cap, smaller inputs: [run 1](results/run-1/), [run 2](results/run-2/). They gave the same
+picture as the "no cap" table.
 
 **What we found**
 
-- **The mechanisms work.** ANODE measured the throttled worker at 34–44% of the speed of the others and gave it
+- **The mechanisms work.** ANODE measured the throttled worker at 28–42% of the speed of the others and gave it
   fewer blocks, exactly matching the quotas. HR-Pro's live check flagged the overloaded worker every time
-  (R ≈ 0.72 for CPU jobs, ≈ 0.15 for I/O jobs, threshold 0.30).
-- **ANODE was not faster here.** Its times are within a few percent of default HDFS, inside the run-to-run noise.
-  All nodes share one physical machine, so reading a block from another node costs almost nothing, and Hadoop
-  already runs fewer tasks on the slow node by itself. Where a block is stored barely changes the job time.
-- **HR-Pro v1 made overloaded WordCount 34–44% slower.** Removing the overloaded node entirely threw away capacity
-  it still had.
-- **HR-Pro v2** ([`hrpro_v2.py`](agents/python/hrpro_v2.py)) shrinks a risky node's share and scales its YARN task
-  slots instead of removing it. It reduced the damage but did not beat default HDFS, and with only 1 slot the slow
-  node sometimes ran no map tasks at all.
+  (R ≈ 0.72 for CPU jobs, threshold 0.30).
+- **ANODE helps WordCount when the network is slow.** At 25 Mbit/s it was 10% faster than default HDFS with a
+  slow node (100.5 s vs 111.8 s) and 6% faster with an overloaded node too. With a faster network, or none, the
+  gap shrinks to 0–5%, inside the run-to-run noise.
+- **ANODE hurts TeraSort when the network is slow** (57–73% slower at 25 Mbit/s, 9–14% at 100 Mbit/s). Our
+  likely explanation, not yet tested: TeraSort writes as much data as it reads, and our policy picks a target
+  node for every block it writes, while default HDFS keeps the first copy on the node that wrote it. On a slow
+  network those extra remote writes cost more than better placement saves.
+- **HR-Pro did not beat ANODE.** Removing the overloaded node (v1) made overloaded WordCount 27–48% slower in
+  every run. Shrinking its share (v2) was no better. The overloaded node was busy, not broken: it still did
+  useful work, and giving Hadoop fewer tasks there also gave it a smaller share of that node's CPU. The few
+  places where HR-Pro looks faster than ANODE are within the noise.
 
-**Takeaway.** On a single-host testbed, capacity-aware *placement* gives no measurable gain, and evicting nodes
-hurts. The paper's setting (separate machines with a real network between them) is where placement should matter.
-Testing on a multi-machine cluster is the next step.
+**Takeaway.** Capacity-aware placement pays off in a narrow case: a read-heavy job on a slow network. It costs
+time on write-heavy jobs, and evicting a node that is only busy costs more than it saves. Testing on separate
+machines with a real network is the next step.
 
 ## How it works
 

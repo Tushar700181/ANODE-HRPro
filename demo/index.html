@@ -166,7 +166,7 @@
     <h2>About this simulation</h2>
     <p class="muted" style="margin:0">
       This is a simplified model for explaining the idea (one replica per block, two map slots per node, one reduce task).
-      It is not a benchmark, and its times are not measured results. In our real Hadoop benchmark on a single host, these gains did <b>not</b> appear (see the README). The real Hadoop implementation, and a Docker cluster
+      It is not a benchmark, and its times are not measured results. Our real Hadoop benchmark found a smaller, narrower gain: ANODE was 6–10% faster on WordCount over a slow network, slower on TeraSort, and HR-Pro did not beat ANODE (see the README). The real Hadoop implementation, and a Docker cluster
       test that anyone can run, are in the <a href="https://github.com/Tushar700181/ANODE-HRPro">project repository</a>.
       The same model is in <code>simulator/anode_sim.py</code> and gives the same numbers for the same seed.
     </p>
