@@ -9,7 +9,7 @@ on:
     inputs:
       reps:
         description: "Repetitions per policy"
-        default: "5"
+        default: "4"
   push:
     branches: [real-benchmark]
     paths: ["scripts/bench/**", "docker/docker-compose.bench.yml", ".github/workflows/benchmark.yml"]
@@ -42,7 +42,7 @@ jobs:
           sleep 30
 
       - name: Run benchmark
-        run: python3 scripts/bench/run_bench.py --reps "${{ github.event.inputs.reps || '5' }}" --out "results/run-${{ github.run_number }}"
+        run: python3 scripts/bench/run_bench.py --reps "${{ github.event.inputs.reps || '4' }}" --out "results/run-${{ github.run_number }}"
 
       - name: Job summary
         if: always()

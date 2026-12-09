@@ -47,6 +47,9 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "agents" / "python"))
+import hrpro_v2  # noqa: E402
+
 MASTER = "hadoop-master"
 WORKERS = ["hadoop-worker1", "hadoop-worker2", "hadoop-worker3"]
 STRESSED = "hadoop-worker3"
@@ -56,7 +59,8 @@ BLOCK = 16 * 1024 * 1024
 NM_MEMORY, NM_VCORES = 1536, 2
 RISK_THRESHOLD = 0.30
 FLAGS = "-Dmapreduce.map.speculative=false -Dmapreduce.reduce.speculative=false"
-POLICIES = ["default", "anode", "hrpro"]
+POLICIES = ["default", "anode", "hrpro", "hrpro2"]
+SLOT_MB = 512
 SCENARIOS = ["slow-node", "overload"]
 
 LOG = None
@@ -277,7 +281,7 @@ def busy_seconds(intervals):
 
 
 def one_run(wl, policy, scenario, history, ips):
-    risks, evicted = {}, []
+    risks, evicted, slots = {}, [], {}
     if scenario == "overload":
         start_stress()
     else:
@@ -286,6 +290,10 @@ def one_run(wl, policy, scenario, history, ips):
         weights = None
     elif policy == "anode":
         weights = dict(history[wl.name]["capacity"])
+    elif policy == "hrpro2":
+        risks = {w: risk(w, wl.profile) for w in WORKERS}
+        weights = hrpro_v2.effective_capacity(history[wl.name]["capacity"], risks)
+        slots = hrpro_v2.task_slots(weights, NM_MEMORY // SLOT_MB)
     else:
         risks = {w: risk(w, wl.profile) for w in WORKERS}
         weights = {w: (0.0 if risks[w] > RISK_THRESHOLD else history[wl.name]["capacity"][w]) for w in WORKERS}
@@ -295,17 +303,20 @@ def one_run(wl, policy, scenario, history, ips):
     write_weights(wl, weights)
     for w in evicted:
         set_yarn_capacity(w, 0, 0)
+    for w, n in slots.items():
+        set_yarn_capacity(w, n * SLOT_MB, max(1, min(NM_VCORES, n)))
     try:
         wl.place()
         blocks = block_counts(wl.input, ips)
         wall, job_s, job_id = run_job(wl)
+        maps = {w: len(v) for w, v in map_times(job_id).items()}
     finally:
-        for w in evicted:
+        for w in set(evicted) | set(slots):
             set_yarn_capacity(w, NM_MEMORY, NM_VCORES)
         if scenario == "overload":
             stop_stress()
     return dict(wall_s=round(wall, 1), job_s=round(job_s, 1), job_id=job_id, blocks=blocks,
-                risk=risks, evicted=evicted)
+                risk=risks, evicted=evicted, slots=slots, maps=maps)
 
 
 # --------------------------------------------------------------- summary ----
@@ -324,7 +335,7 @@ def summarize(rows, out):
                 sd = statistics.stdev(vals) if len(vals) > 1 else 0.0
                 vs_def = "" if pol == "default" or "default" not in means else \
                     f"{(means['default'] - means[pol]) / means['default'] * 100:+.1f}%"
-                vs_an = "" if pol != "hrpro" or "anode" not in means else \
+                vs_an = "" if not pol.startswith("hrpro") or "anode" not in means else \
                     f"{(means['anode'] - means[pol]) / means['anode'] * 100:+.1f}%"
                 lines.append(f"| {sc} | {wl} | {pol} | {len(vals)} | {means[pol]:.1f} ± {sd:.1f} | {vs_def} | {vs_an} |")
     note = ("\nPositive % = faster. Job time = JobHistory finishTime - submitTime. "
@@ -341,6 +352,7 @@ def main():
     ap.add_argument("--quick", action="store_true", help="small data sizes, for a fast check")
     ap.add_argument("--workloads", default="wordcount,terasort")
     ap.add_argument("--scenarios", default=",".join(SCENARIOS))
+    ap.add_argument("--policies", default=",".join(POLICIES))
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -350,6 +362,7 @@ def main():
               "terasort": TeraSort(1_000_000 if args.quick else 2_000_000)}
     wls = [all_wl[n] for n in args.workloads.split(",")]
     scenarios = args.scenarios.split(",")
+    POLICIES[:] = args.policies.split(",")
 
     log(f"benchmark start: reps={args.reps} quick={args.quick} workloads={[w.name for w in wls]} scenarios={scenarios}")
     wait_for_cluster()
@@ -364,13 +377,15 @@ def main():
     (out / "history.json").write_text(json.dumps(history, indent=2))
 
     fields = ["rep", "scenario", "workload", "policy", "job_s", "wall_s", "job_id",
-              "blocks_w1", "blocks_w2", "blocks_w3", "risk_w1", "risk_w2", "risk_w3", "evicted"]
+              "blocks_w1", "blocks_w2", "blocks_w3", "maps_w1", "maps_w2", "maps_w3",
+              "risk_w1", "risk_w2", "risk_w3", "evicted", "slots"]
     rows = []
     with open(out / "runs.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fields)
         writer.writeheader()
         for rep in range(1, args.reps + 1):
-            order = POLICIES[rep % 3:] + POLICIES[:rep % 3]   # rotate to spread drift
+            k = rep % len(POLICIES)
+            order = POLICIES[k:] + POLICIES[:k]   # rotate to spread drift
             for sc in scenarios:
                 for wl in wls:
                     for pol in order:
@@ -378,13 +393,15 @@ def main():
                         row = {"rep": rep, "scenario": sc, "workload": wl.name, "policy": pol,
                                "job_s": r["job_s"], "wall_s": r["wall_s"], "job_id": r["job_id"],
                                **{f"blocks_w{i + 1}": r["blocks"][w] for i, w in enumerate(WORKERS)},
+                               **{f"maps_w{i + 1}": r["maps"][w] for i, w in enumerate(WORKERS)},
                                **{f"risk_w{i + 1}": r["risk"].get(w, "") for i, w in enumerate(WORKERS)},
-                               "evicted": " ".join(r["evicted"])}
+                               "evicted": " ".join(r["evicted"]),
+                               "slots": " ".join(f"{w[-1]}:{n}" for w, n in r["slots"].items())}
                         writer.writerow(row)
                         f.flush()
                         rows.append(row)
                         log(f"rep {rep} {sc:9} {wl.name:9} {pol:7} job={r['job_s']:6.1f}s blocks={r['blocks']} "
-                            f"evicted={r['evicted']}")
+                            f"maps={r['maps']} evicted={r['evicted']} slots={r['slots']}")
     table = summarize(rows, out)
     print("\n" + table)
     log("benchmark done")
