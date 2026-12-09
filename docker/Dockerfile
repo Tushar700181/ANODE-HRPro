@@ -38,8 +38,9 @@ COPY --from=builder /app/hadoop-3.4.1 /opt/hadoop
 COPY --from=builder /app/hadoop-hdfs-patched.jar \
     /opt/hadoop/share/hadoop/hdfs/hadoop-hdfs-3.4.1.jar
 
-# Python 3 + psutil for the monitoring agents, procps for ps/top
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-psutil procps && \
+# Python 3 + psutil for the monitoring agents, procps for ps/top,
+# iproute2 for tc (the benchmark limits network bandwidth between nodes)
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-psutil procps iproute2 && \
     rm -rf /var/lib/apt/lists/*
 
 ENV HADOOP_HOME=/opt/hadoop

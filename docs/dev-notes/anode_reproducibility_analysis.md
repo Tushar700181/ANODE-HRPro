@@ -22,7 +22,7 @@ Because Base ANODE automatically reads this `0.5` weight, it naturally limits th
 ---
 
 ## 2. Methodology for Stable, Reproducible Execution
-To guarantee the mathematical "Goldilocks" zone that produces the intended ~44% improvement, the operator must enforce standard state hygiene:
+To keep runs comparable, the operator must enforce standard state hygiene:
 
 ### Step A: Aggressive State Cleansing
 Never run back-to-back tests without a forced system sterilization. Before launching the python demobilizers, run:

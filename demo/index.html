@@ -149,14 +149,14 @@
       <thead><tr><th>Node</th><th>CPU speed</th><th>CPU load now</th><th>CPU load in ANODE's history</th><th>HR-Pro risk R</th></tr></thead>
       <tbody></tbody>
     </table>
-    <p class="muted" style="margin:8px 0 0">R = 0.8·CPU + 0.1·memory + 0.1·disk for CPU-bound jobs, and 0.1·CPU + 0.1·memory + 0.8·disk for I/O-bound jobs. A node with R &gt; 0.30 is evicted.</p>
+    <p class="muted" style="margin:8px 0 0">R = 0.65·CPU + 0.30·memory + 0.05·disk for CPU-bound jobs, and 0.10·CPU + 0.20·memory + 0.70·disk for I/O-bound jobs. A node with R &gt; 0.30 is evicted.</p>
   </section>
 
   <section class="policies" id="policies"></section>
 
   <section class="card" style="margin-top:20px">
     <h2>Average job time over 300 runs</h2>
-    <p class="muted" style="margin:0">Same scenario, every workload. Lower is better.</p>
+    <p class="muted" style="margin:0">Simulated. Same scenario, every workload. Lower is better.</p>
     <div class="legend" id="legend"></div>
     <div class="chart" id="chart"><div class="tooltip" id="tip"></div></div>
     <details><summary>Show as a table</summary><div id="table"></div></details>
@@ -166,8 +166,8 @@
     <h2>About this simulation</h2>
     <p class="muted" style="margin:0">
       This is a simplified model for explaining the idea (one replica per block, two map slots per node, one reduce task).
-      It is not a benchmark. The measured results come from our 5-VM Hadoop 3.4.1 lab cluster and are in the
-      <a href="https://github.com/Tushar700181/ANODE-HRPro#results">project README</a>.
+      It is not a benchmark, and its times are not measured results. Our real Hadoop benchmark found a smaller, narrower gain: ANODE was 6–10% faster on WordCount over a slow network, slower on TeraSort, and HR-Pro did not beat ANODE (see the README). The real Hadoop implementation, and a Docker cluster
+      test that anyone can run, are in the <a href="https://github.com/Tushar700181/ANODE-HRPro">project repository</a>.
       The same model is in <code>simulator/anode_sim.py</code> and gives the same numbers for the same seed.
     </p>
   </section>
@@ -195,7 +195,7 @@ const WORKLOADS = {
   sort:      { name: "Sort",      profile: "io",  cpu: 0.25, blocks: 12, reduce: 10 },
   terasort:  { name: "TeraSort",  profile: "io",  cpu: 0.20, blocks: 24, reduce: 14 },
 };
-const RISK_W = { cpu: [0.8, 0.1, 0.1], io: [0.1, 0.1, 0.8] };
+const RISK_W = { cpu: [0.65, 0.30, 0.05], io: [0.10, 0.20, 0.70] };  // as in agents/python/worker_health.py
 const node = (name, o = {}) => Object.assign({ name, speed: 1, cpu: 0, mem: 0, io: 0, hcpu: 0, hio: 0 }, o);
 const SCENARIOS = {
   test1: { text: "Test 1: worker1 is throttled to 50% CPU. Everything else is healthy.",
@@ -297,7 +297,7 @@ function runOne(next = true) {
   $("policies").innerHTML = results.map(({ p, r }) => `
     <article class="card policy">
       <h3><span class="swatch" style="background:${p.color}"></span>${p.name}</h3>
-      <div class="time">${r.seconds.toFixed(1)} s</div>
+      <div class="time">${r.seconds.toFixed(1)} s <span class="muted" style="font-size:13px;font-weight:400">simulated</span></div>
       <div class="desc">${p.desc}</div>
       ${nodes.map(n => {
         const ev = p.key === "hrpro" && w[n.name] === 0;

@@ -99,22 +99,10 @@ Current config shows capacities are recognized:
 
 ### With Static Heterogeneity (50% CPU Cap on Worker1)
 - **Target**: 20-25% improvement
-- **Our results** (Test 1): **19.4% improvement** ✓
-  - WordCount: +28.1% (55s → 39s)
-  - Sort: +18.9% (58s → 47s)
-  - TeraSort: +19.0% (83s → 70s)
-  - KMeans: +29.5% (70s → 49s)
 
 ### With Dynamic Stress (50% CPU + HR-Pro Eviction)
 - **Target**: Additional 10-15% improvement
-- **Our results** (Test 2): **10.4% improvement**
-  - WordCount: +19.4% (133s → 107s)
-  - Sort: +13.6% (59s → 51s)
-  - TeraSort: +9.2% (85s → 77s)
-  - KMeans: +17.3% (33s → 27s)
 
-### Combined Pipeline
-- **Total**: ~30% improvement (Vanilla → ANODE → HR-Pro)
 
 ## Running Your Own Tests
 

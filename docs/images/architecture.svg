@@ -26,8 +26,8 @@
   <rect class="box hr" x="20" y="140" width="250" height="128" rx="10"/>
   <text class="t" x="36" y="166">HR-Pro agent (proactive)</text>
   <text class="s" x="36" y="188">Live /proc CPU, memory, disk → R</text>
-  <text class="s" x="36" y="206">CPU job: R = .8·CPU + .1·mem + .1·IO</text>
-  <text class="s" x="36" y="224">I/O job: R = .1·CPU + .1·mem + .8·IO</text>
+  <text class="s" x="36" y="206">CPU job: R = .65·CPU + .3·mem + .05·IO</text>
+  <text class="s" x="36" y="224">I/O job: R = .1·CPU + .2·mem + .7·IO</text>
   <text class="s" x="36" y="242">R &gt; 0.30 → evict node</text>
   <text class="s" x="36" y="260">worker_health.py + adaptive agent</text>
 

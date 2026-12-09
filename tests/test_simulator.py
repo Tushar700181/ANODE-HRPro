@@ -1,4 +1,4 @@
-"""Checks that the simulator follows the rules described in the HR-Pro report."""
+"""Checks that the simulator follows the HR-Pro rules used by the agents."""
 import os
 import sys
 
@@ -7,10 +7,11 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "simulator"))
 import anode_sim as sim  # noqa: E402
 
 
-def test_risk_scores_match_report():
-    w3 = sim.test2_cluster()[2]
-    assert round(sim.risk(w3, "cpu"), 2) == 0.83   # quarantined for CPU jobs
-    assert round(sim.risk(w3, "io"), 2) == 0.16    # kept for I/O jobs
+def test_risk_scores_use_agent_weights():
+    w3 = sim.test2_cluster()[2]   # cpu=1.0, mem=0.2, io=0.05
+    assert round(sim.risk(w3, "cpu"), 4) == round(0.65 * 1.0 + 0.30 * 0.2 + 0.05 * 0.05, 4)
+    assert sim.risk(w3, "cpu") > sim.RISK_THRESHOLD   # evicted for CPU jobs
+    assert sim.risk(w3, "io") < sim.RISK_THRESHOLD    # kept for I/O jobs
 
 
 def test_hrpro_evicts_only_for_cpu_jobs():

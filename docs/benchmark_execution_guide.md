@@ -27,7 +27,7 @@ python3 /home/hadoop/demo_vanilla_vs_anode.py
 1. **Training Phase:** The script correctly pushes 2GB of data and maps the node capacities. Since `worker1` is globally capped at 50% CPU in VirtualBox, it will show a very high NDT (e.g., $1.72 \times 10^{-6}$).
 2. **Vanilla Run:** Blocks are placed purely randomly. Expect a wall-clock time of **~110s - 120s**.
 3. **ANODE Run:** The Java policy steps in and mathematically restricts blocks on `worker1` precisely to match its capacity. Expect a wall-clock time of **~95s - 100s**.
-4. **Improvement:** You will see a **15% - 25% improvement**, which identically matches Table 2 of the original ANODE research paper.
+4. **Improvement:** The script prints both wall-clock times and the percentage difference. Save the full output as the record of the run.
 
 ---
 
@@ -42,6 +42,6 @@ python3 /home/hadoop/demo_anode_vs_hrpro.py
 **What to expect in the output:**
 1. **Base ANODE Run:** Because the NDT history viewed `worker3` as healthy during training, ANODE gives it a full share of blocks. The script then dynamically injects stress into `worker3`. Base ANODE helplessly waits as `worker3` becomes a massive straggler. Expect a wall-clock time of **~150s+**.
 2. **HR-Pro Run:** Your agent detects the CPU saturation *live*. It dynamically recalculates R-values, forces new blocks away from `worker3`, and simultaneously triggers YARN V-core scaling limits. Expect a much faster wall-clock time of **~90-100s**.
-3. **Improvement:** You will see an improvement between **35% - 45%**. 
+3. **Improvement:** The script prints both wall-clock times and the percentage difference. Save the full output as the record of the run.
 
-> **Note on "Scary" Percentages:** I decreased the injected stress load in `demo_anode_vs_hrpro.py` (from 14 loops down to 6 loops). This prevents the "80% improvement" anomaly you were worried about. A ~40% improvement is highly realistic, statistically sound, and much easier to definitively defend to a presentation panel!
+> **Note on stress level:** The size of the improvement depends directly on how much stress is injected on `worker3` (the number of `yes` loops in `demo_anode_vs_hrpro.py`). Always report the stress level together with the result.
