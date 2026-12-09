@@ -1,0 +1,94 @@
+# Benchmark cluster: 1 master + 3 workers, each pinned to its own CPU core.
+#
+#   worker1  half a core (cpus: 0.5)  -> permanently slow node
+#   worker2  one full core            -> healthy
+#   worker3  one full core            -> healthy, but the benchmark starts a
+#                                        CPU-burning process on it mid-run
+#
+# Needs 4 CPU cores and about 6 GB RAM (a GitHub-hosted runner has 4 and 16 GB).
+# Used by scripts/bench/run_bench.py and .github/workflows/benchmark.yml.
+
+x-hadoop: &hadoop
+  image: anode-hadoop:dev
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+  environment:
+    HADOOP_HEAPSIZE_MAX: 384m
+
+services:
+  hadoop-master:
+    <<: *hadoop
+    container_name: hadoop-master
+    hostname: hadoop-master
+    cpuset: "3"
+    ports: ["9870:9870", "8088:8088", "19888:19888"]
+    volumes:
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ../agents/python:/opt/anode/agents:ro
+      - bench_name:/opt/hadoop/data
+      - bench_weights:/home/hadoop
+    command: >
+      bash -c '
+      mkdir -p /home/hadoop;
+      [ -f /opt/hadoop/data/name/current/VERSION ] || hdfs namenode -format -force -nonInteractive;
+      hdfs namenode &
+      yarn resourcemanager &
+      mapred historyserver &
+      wait -n'
+
+  hadoop-worker1:
+    <<: *hadoop
+    container_name: hadoop-worker1
+    hostname: hadoop-worker1
+    cpuset: "0"
+    cpus: 0.5
+    volumes:
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ../agents/python:/opt/anode/agents:ro
+      - bench_w1:/opt/hadoop/data
+    depends_on: [hadoop-master]
+    command: bash -c 'sleep 10; hdfs datanode & yarn nodemanager & wait -n'
+
+  hadoop-worker2:
+    <<: *hadoop
+    container_name: hadoop-worker2
+    hostname: hadoop-worker2
+    cpuset: "1"
+    volumes:
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ../agents/python:/opt/anode/agents:ro
+      - bench_w2:/opt/hadoop/data
+    depends_on: [hadoop-master]
+    command: bash -c 'sleep 10; hdfs datanode & yarn nodemanager & wait -n'
+
+  hadoop-worker3:
+    <<: *hadoop
+    container_name: hadoop-worker3
+    hostname: hadoop-worker3
+    cpuset: "2"
+    volumes:
+      - ../config/hadoop/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - ./conf/yarn-site.xml:/opt/hadoop/etc/hadoop/yarn-site.xml:ro
+      - ./conf/mapred-site.xml:/opt/hadoop/etc/hadoop/mapred-site.xml:ro
+      - ../agents/python:/opt/anode/agents:ro
+      - bench_w3:/opt/hadoop/data
+    depends_on: [hadoop-master]
+    command: bash -c 'sleep 10; hdfs datanode & yarn nodemanager & wait -n'
+
+volumes:
+  bench_name:
+  bench_w1:
+  bench_w2:
+  bench_w3:
+  bench_weights:

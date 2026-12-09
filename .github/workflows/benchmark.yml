@@ -1,0 +1,87 @@
+name: Benchmark (default vs ANODE vs HR-Pro)
+
+# Runs the full benchmark on a GitHub-hosted runner (4 cores, 16 GB) and saves
+# every raw log. Results are uploaded as an artifact and committed to the
+# `benchmark-results` branch under results/<run number>/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      reps:
+        description: "Repetitions per policy"
+        default: "5"
+  push:
+    branches: [real-benchmark]
+    paths: ["scripts/bench/**", "docker/docker-compose.bench.yml", ".github/workflows/benchmark.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Machine info
+        run: nproc; free -m; cat /proc/cpuinfo | grep "model name" | head -1; docker --version
+
+      - name: Cache Hadoop download
+        uses: actions/cache@v4
+        with:
+          path: docker/hadoop-3.4.1.tar.gz
+          key: hadoop-3.4.1
+
+      - run: ./docker/get-hadoop.sh
+
+      - name: Build and start the benchmark cluster
+        run: |
+          docker compose -f docker/docker-compose.bench.yml build
+          docker compose -f docker/docker-compose.bench.yml up -d
+          sleep 30
+
+      - name: Run benchmark
+        run: python3 scripts/bench/run_bench.py --reps "${{ github.event.inputs.reps || '5' }}" --out "results/run-${{ github.run_number }}"
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## Benchmark results"
+            cat results/run-*/summary.md 2>/dev/null || echo "no summary"
+            echo
+            echo "Commit: ${{ github.sha }} · Runner: $(nproc) cores"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-run-${{ github.run_number }}
+          path: results/
+
+      - name: Commit results to the benchmark-results branch
+        if: success()
+        run: |
+          D="results/run-${{ github.run_number }}"
+          cat > "$D/RUN.md" <<INFO
+          GitHub Actions run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          Commit: ${{ github.sha }}
+          Date (UTC): $(date -u +%Y-%m-%dT%H:%MZ)
+          Runner: $(nproc) cores, $(free -m | awk '/Mem/{print $2}') MB RAM
+          INFO
+          cp -r results /tmp/results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin benchmark-results || true
+          if git rev-parse --verify origin/benchmark-results >/dev/null 2>&1; then
+            git checkout -B benchmark-results origin/benchmark-results
+          else
+            git checkout --orphan benchmark-results && git rm -rf -q .
+          fi
+          mkdir -p results && cp -r /tmp/results/* results/
+          git add results && git commit -m "Benchmark results, run ${{ github.run_number }}" && git push origin benchmark-results
+
+      - name: Container logs on failure
+        if: failure()
+        run: docker compose -f docker/docker-compose.bench.yml logs --tail 100
