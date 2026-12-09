@@ -284,7 +284,22 @@ public class PerformanceAwareBlockPlacementPolicy extends BlockPlacementPolicyDe
 
     // ── Main override: Writer Spoofing ───────────────────────────────────────
 
+    /**
+     * Hadoop's own bookkeeping files (job staging jars, job history, aggregated
+     * logs) are not workload data. Without this check they map to the default
+     * "wordcount" context and reset the block counters in the middle of a job,
+     * so the quotas were not enforced for data written by MapReduce jobs.
+     */
+    private static boolean isSystemPath(String srcPath) {
+        if (srcPath == null) return false;
+        return srcPath.startsWith("/tmp/")
+                || srcPath.contains("/.staging")
+                || srcPath.contains("/mr-history")
+                || srcPath.contains("/jobhistory");
+    }
+
     private Node spoofWriter(String srcPath, Node originalWriter) {
+        if (isSystemPath(srcPath)) return originalWriter;
         try {
             String[] fileData   = readWeightFile(srcPath);
             String   weightsStr = fileData[0];
