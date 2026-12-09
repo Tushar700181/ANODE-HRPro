@@ -14,6 +14,7 @@ This project **implements the ANODE paper** (Verma et al., IEEE Access 2025) ins
 |---|---|
 | **What it does** | Replaces HDFS's default block placement with a capacity-weighted policy (ANODE), then adds live load checks, YARN eviction and fixed block quotas (HR-Pro) |
 | **Verified** | The placement policy runs inside real Hadoop 3.4.1 and is tested on every change by a Docker cluster test on GitHub Actions |
+| **Benchmarked** | 124 real Hadoop jobs on GitHub Actions with all logs published. Honest result: no speed-up on a single-host testbed (see [Results](#results)) |
 | **Built with** | Java (custom HDFS `BlockPlacementPolicy`), Python (monitoring agents, benchmark drivers), Hadoop 3.4.1 HDFS + YARN + MapReduce, Apache Mahout, Docker, GitHub Actions |
 | **Try it** | [Interactive demo](https://tushar700181.github.io/ANODE-HRPro/) in the browser · Python simulator · Dockerised mini cluster |
 
@@ -45,11 +46,44 @@ Hadoop 3.4.1 with our policy, uploads the same 16-block file twice and counts wh
 The ANODE split is exact on every run, and a MapReduce WordCount job then runs on that data. See
 [Try it yourself](#try-it-yourself) to run it on your own machine.
 
-### Lab benchmarks
+### Benchmark: job times (reproducible)
 
-Job-time benchmarks were run on our college VM cluster with the drivers in [`benchmarks/`](benchmarks/)
-(for example `demo_vanilla_vs_anode.py` and `demo_anode_vs_hrpro.py`). They are being re-run with the full output
-saved, and the job times will be added here together with the raw logs.
+We benchmark every policy on a Docker cluster that runs on a free GitHub-hosted machine (4 cores, 16 GB):
+1 master + 3 workers, each pinned to its own CPU core. Worker 1 gets half a core (the slow node). In the
+*overload* scenario, worker 3 also runs two CPU-burning processes that start **after** ANODE learned its history.
+Each job runs 4 times per policy, in rotating order. The workflow is
+[`benchmark.yml`](.github/workflows/benchmark.yml) and the driver is
+[`scripts/bench/run_bench.py`](scripts/bench/run_bench.py). Every command and its output are saved.
+
+**Latest run** ([run 2](results/run-2/), [GitHub Actions log](https://github.com/Tushar700181/ANODE-HRPro/actions/runs/48329816575)),
+mean job time in seconds, lower is better:
+
+| Scenario | Job | Default HDFS | ANODE | HR-Pro v1 | HR-Pro v2 |
+|---|---|--:|--:|--:|--:|
+| Slow node | WordCount | 63.0 ± 8.5 | 60.6 ± 3.0 | 67.3 ± 12.3 | 71.5 ± 1.5 |
+| Slow node | TeraSort | 45.2 ± 1.3 | 46.4 ± 1.3 | 45.8 ± 0.4 | 43.5 ± 1.9 |
+| Slow node + overload | WordCount | 70.5 ± 4.8 | 69.7 ± 5.3 | 101.8 ± 4.1 | 93.2 ± 15.3 |
+| Slow node + overload | TeraSort | 53.3 ± 4.1 | 51.2 ± 4.0 | 53.0 ± 1.6 | 54.1 ± 7.7 |
+
+[Run 1](results/run-1/) (5 repeats, without v2) gave the same picture.
+
+**What we found**
+
+- **The mechanisms work.** ANODE measured the throttled worker at 34–44% of the speed of the others and gave it
+  fewer blocks, exactly matching the quotas. HR-Pro's live check flagged the overloaded worker every time
+  (R ≈ 0.72 for CPU jobs, ≈ 0.15 for I/O jobs, threshold 0.30).
+- **ANODE was not faster here.** Its times are within a few percent of default HDFS, inside the run-to-run noise.
+  All nodes share one physical machine, so reading a block from another node costs almost nothing, and Hadoop
+  already runs fewer tasks on the slow node by itself. Where a block is stored barely changes the job time.
+- **HR-Pro v1 made overloaded WordCount 34–44% slower.** Removing the overloaded node entirely threw away capacity
+  it still had.
+- **HR-Pro v2** ([`hrpro_v2.py`](agents/python/hrpro_v2.py)) shrinks a risky node's share and scales its YARN task
+  slots instead of removing it. It reduced the damage but did not beat default HDFS, and with only 1 slot the slow
+  node sometimes ran no map tasks at all.
+
+**Takeaway.** On a single-host testbed, capacity-aware *placement* gives no measurable gain, and evicting nodes
+hurts. The paper's setting (separate machines with a real network between them) is where placement should matter.
+Testing on a multi-machine cluster is the next step.
 
 ## How it works
 
@@ -83,7 +117,8 @@ Open **https://tushar700181.github.io/ANODE-HRPro/**. Pick a scenario and a work
 where each policy puts the blocks. The *Custom* scenario lets you overload any node yourself.
 
 The demo runs a simplified model of the cluster so the idea is easy to see. It is a teaching tool, not a benchmark:
-its times are simulated, not measured.
+its times are simulated, not measured. The model assumes data placement controls where work runs; the real
+benchmark above shows that on a single host it mostly does not.
 
 ### 2. Python simulator (Python 3.9+, no packages needed)
 
@@ -165,7 +200,8 @@ docker/            Dockerfile and compose files for the mini and full clusters
 simulator/         Dependency-free simulator of the three placement policies
 demo/              Interactive web demo (GitHub Pages)
 scripts/           Smoke test and lab helper scripts
-tests/             Simulator tests
+tests/             Simulator and HR-Pro v2 tests
+results/           Raw benchmark results (runs.csv, raw.log, summary.md) per GitHub Actions run
 docs/              Design notes and images; dev-notes/ holds working notes
 ```
 
