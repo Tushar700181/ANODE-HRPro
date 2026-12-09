@@ -1,0 +1,38 @@
+{
+  "wordcount": {
+    "job_id": "job_1796816829507_0001",
+    "busy_s_per_task": {
+      "hadoop-worker1": 23.684666633605957,
+      "hadoop-worker2": 9.00342856134687,
+      "hadoop-worker3": 8.14799996217092
+    },
+    "tasks": {
+      "hadoop-worker1": 3,
+      "hadoop-worker2": 7,
+      "hadoop-worker3": 6
+    },
+    "capacity": {
+      "hadoop-worker1": 0.344,
+      "hadoop-worker2": 0.905,
+      "hadoop-worker3": 1.0
+    }
+  },
+  "terasort": {
+    "job_id": "job_1796816829507_0003",
+    "busy_s_per_task": {
+      "hadoop-worker1": 17.65849995613098,
+      "hadoop-worker2": 7.26879997253418,
+      "hadoop-worker3": 6.498600006103516
+    },
+    "tasks": {
+      "hadoop-worker1": 2,
+      "hadoop-worker2": 5,
+      "hadoop-worker3": 5
+    },
+    "capacity": {
+      "hadoop-worker1": 0.368,
+      "hadoop-worker2": 0.894,
+      "hadoop-worker3": 1.0
+    }
+  }
+}
