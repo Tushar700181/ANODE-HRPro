@@ -5,6 +5,10 @@
 #   worker3  one full core            -> healthy, but the benchmark starts a
 #                                        CPU-burning process on it mid-run
 #
+# run_bench.py --net-mbit N caps every worker's outgoing bandwidth at N Mbit/s
+# (tc token bucket on eth0), so reading a block from another node costs time,
+# as it does on a real cluster.
+#
 # Needs 4 CPU cores and about 6 GB RAM (a GitHub-hosted runner has 4 and 16 GB).
 # Used by scripts/bench/run_bench.py and .github/workflows/benchmark.yml.
 
@@ -15,6 +19,7 @@ x-hadoop: &hadoop
     dockerfile: docker/Dockerfile
   environment:
     HADOOP_HEAPSIZE_MAX: 384m
+  cap_add: [NET_ADMIN]   # lets run_bench.py limit each node's network with tc
 
 services:
   hadoop-master:

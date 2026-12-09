@@ -25,6 +25,13 @@ Policies
              worker with R > 0.30 gets weight 0 in HDFS and 0 memory / 0 vCores
              in YARN for the duration of the job.
 
+Network
+  --net-mbit N caps each worker's outgoing bandwidth at N Mbit/s with a tc token
+  bucket on eth0 (0 = no cap). Without a cap all containers share one host, so
+  reading a block from another node is nearly free and block placement cannot
+  matter. On a real cluster a remote read crosses the network. The cap is set
+  once, before training, and is the same for every policy.
+
 Every command and its output go to raw.log. Each run is a row in runs.csv.
 summary.md is built only from runs.csv.
 
@@ -118,6 +125,14 @@ def node_ids():
 
 def set_yarn_capacity(node, memory, vcores):
     dx(MASTER, f"yarn rmadmin -updateNodeResource {node_ids()[node]} {memory} {vcores}")
+
+
+def limit_network(mbit):
+    for c in WORKERS:
+        dx(c, "tc qdisc del dev eth0 root 2>/dev/null || true", check=False)
+        if mbit > 0:
+            dx(c, f"tc qdisc add dev eth0 root tbf rate {mbit}mbit burst 256kb latency 100ms")
+        log(f"  {c} eth0: " + dx(c, "tc qdisc show dev eth0").strip())
 
 
 def start_stress():
@@ -353,19 +368,22 @@ def main():
     ap.add_argument("--workloads", default="wordcount,terasort")
     ap.add_argument("--scenarios", default=",".join(SCENARIOS))
     ap.add_argument("--policies", default=",".join(POLICIES))
+    ap.add_argument("--net-mbit", type=int, default=0, help="cap each worker's outgoing bandwidth (0 = no cap)")
     args = ap.parse_args()
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     LOG = open(out / "raw.log", "w")
-    all_wl = {"wordcount": WordCount(128 if args.quick else 256),
-              "terasort": TeraSort(1_000_000 if args.quick else 2_000_000)}
+    all_wl = {"wordcount": WordCount(128 if args.quick else 512),
+              "terasort": TeraSort(1_000_000 if args.quick else 4_000_000)}
     wls = [all_wl[n] for n in args.workloads.split(",")]
     scenarios = args.scenarios.split(",")
     POLICIES[:] = args.policies.split(",")
 
-    log(f"benchmark start: reps={args.reps} quick={args.quick} workloads={[w.name for w in wls]} scenarios={scenarios}")
+    log(f"benchmark start: reps={args.reps} quick={args.quick} net_mbit={args.net_mbit} "
+        f"workloads={[w.name for w in wls]} scenarios={scenarios}")
     wait_for_cluster()
+    limit_network(args.net_mbit)
     ips = worker_ips()
     run(f"docker exec {MASTER} nproc; docker inspect -f '{{{{.Name}}}} cpuset={{{{.HostConfig.CpusetCpus}}}} "
         f"nanocpus={{{{.HostConfig.NanoCpus}}}}' {MASTER} {' '.join(WORKERS)}; nproc; free -m")
