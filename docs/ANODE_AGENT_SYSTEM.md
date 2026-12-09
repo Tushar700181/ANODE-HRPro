@@ -77,7 +77,7 @@ Job Execution Flow:
 │    ├─ Calls dfsadmin -reconfig (no restart needed)            │
 │    ├─ Job runs with OPTIMIZED block placement                 │
 │    │  (fewer blocks → slower nodes, more → faster nodes)      │
-│    └─ Should be 15-25% faster than initial run                │
+│    └─ Expected to be faster on a heterogeneous cluster        │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -179,7 +179,7 @@ hadoop jar /opt/hadoop/share/hadoop/mapreduce/hadoop-mapreduce-examples-3.4.1.ja
 For a heterogeneous cluster:
 - **Worker-1 (0.3 CPU, 1G RAM):** Slower → gets fewer blocks
 - **Worker-4 (1.2 CPU, 6G RAM):** Faster → gets more blocks
-- **Second run:** 15-25% faster than first run
+- **Second run:** expected to be faster on a heterogeneous cluster (measured results: see the README)
 
 ## Key Design Decisions
 
@@ -245,7 +245,7 @@ docker exec hadoop-master hadoop fs -rm -r /output
 docker exec hadoop-master hadoop jar ... wordcount /input /output
 
 # 7. Compare execution times
-# Job 2 should be 15-25% faster for heterogeneous clusters
+# Compare Job 2 with Job 1 (measured results: see the README)
 ```
 
 ## Troubleshooting

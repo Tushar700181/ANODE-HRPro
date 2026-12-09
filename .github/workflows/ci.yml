@@ -16,7 +16,7 @@ jobs:
           python-version: "3.12"
       - run: pip install flake8 pytest
       - name: Lint (syntax errors and undefined names)
-        run: flake8 --count --select=E9,F63,F7,F82 --show-source --statistics agents/python benchmarks simulator tests
+        run: flake8 --count --select=E9,F63,F7,F82 --show-source --statistics agents/python lab/benchmarks lab/scripts scripts simulator tests
       - name: Lint simulator (full style check)
         run: flake8 --max-line-length 120 simulator tests
       - name: Simulator tests
