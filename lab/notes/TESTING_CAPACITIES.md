@@ -143,7 +143,7 @@ hadoop jar hadoop-mapreduce-examples-3.4.1.jar wordcount /input /output_anode
 ### 5. Measure Improvement
 ```
 Improvement % = (Vanilla_time - ANODE_time) / Vanilla_time × 100
-Expected: 15-25% for heterogeneous clusters
+Compare against the measured results in the main README.
 ```
 
 ## Known Issues & Workarounds
@@ -169,7 +169,7 @@ Expected: 15-25% for heterogeneous clusters
 - [ ] Capacity computation completes without errors
 - [ ] Capacities show heterogeneity (not all 1.0)
 - [ ] `dfs.datanode.data.dir.weight` is readable
-- [ ] Second run shows ~15-25% faster completion
+- [ ] Compare second-run time with the first
 - [ ] Per-node task times shift (slower node gets fewer tasks)
 
 ## Files Referenced
@@ -177,15 +177,15 @@ Expected: 15-25% for heterogeneous clusters
 - **Code Implementation**: 
   - `patches/java/PerformanceAwareBlockPlacementPolicy.java` (block placement)
   - `agents/python/anode_base_agent.py` (capacity application)
-  - `benchmarks/generate_capacities.py` (capacity extraction)
+  - `lab/benchmarks/generate_capacities.py` (capacity extraction)
 
 - **Configuration**:
   - `/opt/hadoop/etc/hadoop/hdfs-site.xml` (block placement policy)
   - `~/wordcount.xml` (per-workload capacity cache)
 
 - **Testing**:
-  - `benchmarks/demo_vanilla_vs_anode.py` (Test 1: 50% CPU stress)
-  - `benchmarks/demo_anode_vs_hrpro.py` (Test 2: 50% CPU + eviction)
+  - `lab/benchmarks/demo_vanilla_vs_anode.py` (Test 1: 50% CPU stress)
+  - `lab/benchmarks/demo_anode_vs_hrpro.py` (Test 2: 50% CPU + eviction)
   - `extract_capacities.py` (This capacity test)
 
 ## References

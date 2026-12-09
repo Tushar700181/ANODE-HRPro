@@ -28,10 +28,21 @@ This project **implements the ANODE paper** (Verma et al., IEEE Access 2025) ins
 - [How it works](#how-it-works)
 - [Try it yourself](#try-it-yourself)
 - [Lab setup](#lab-setup)
+- [Limitations and future work](#limitations-and-future-work)
 - [Repository layout](#repository-layout)
 - [Paper and credits](#paper-and-credits)
 
 ## Results
+
+### At a glance
+
+| Question | Answer | Evidence |
+|---|---|---|
+| Does the ANODE policy place blocks as designed inside real HDFS? | **Yes**, exactly to quota on every run | [Cluster test](#verified-placement-in-real-hdfs) |
+| Is ANODE faster than default HDFS? | **Sometimes.** 6–10% faster on WordCount over a slow network, within noise otherwise, and much slower on TeraSort over a slow network | [Benchmark](#benchmark-job-times-reproducible) |
+| Is HR-Pro faster than ANODE? | **No**, not in our tests. Removing or shrinking a busy node lost more time than it saved | [Benchmark](#benchmark-job-times-reproducible) |
+
+![ANODE vs default HDFS: change in job time per network cap](docs/images/results-run3.svg)
 
 ### Verified: placement in real HDFS
 
@@ -144,8 +155,8 @@ Open **https://tushar700181.github.io/ANODE-HRPro/**. Pick a scenario and a work
 where each policy puts the blocks. The *Custom* scenario lets you overload any node yourself.
 
 The demo runs a simplified model of the cluster so the idea is easy to see. It is a teaching tool, not a benchmark:
-its times are simulated, not measured. The model assumes data placement controls where work runs; the real
-benchmark above shows that on a single host it mostly does not.
+its times are simulated, not measured. The model assumes data placement fully controls where work runs; the real
+benchmark above found a much smaller and narrower effect.
 
 ### 2. Python simulator (Python 3.9+, no packages needed)
 
@@ -164,7 +175,8 @@ wordcount      61.2s     62.8s     47.4s             -2.7%           24.6%
 ...
 ```
 
-Run the tests with `pip install pytest && pytest tests`.
+These percentages come from the simplified model, **not from a measurement**. For measured numbers see
+[Results](#results). Run the tests with `pip install pytest && pytest tests`.
 
 ### 3. Real Hadoop cluster in Docker
 
@@ -212,24 +224,37 @@ The system was developed on a VM cluster in our college lab:
   the same workload types the ANODE paper uses
 - Straggler: worker 1 capped at 50% CPU; for HR-Pro tests, worker 3 additionally runs CPU stress (`yes` loops)
 
-Benchmark drivers are in [`benchmarks/`](benchmarks/) (for example `anode_vs_hrpro_benchmark.py` and
-`demo_anode_vs_hrpro.py`), Hadoop configs in [`config/hadoop/`](config/hadoop/), and lab helper scripts in
-[`scripts/lab/`](scripts/lab/).
+The lab's benchmark drivers, helper scripts and notes are kept in [`lab/`](lab/) for the record. The lab runs were
+not logged well enough to publish, so this README only reports the reproducible benchmark above. Hadoop configs and
+the lab's per-workload node weights are in [`config/hadoop/`](config/hadoop/).
+
+## Limitations and future work
+
+- **One machine, not a cluster.** All benchmark nodes share one GitHub runner's CPU, memory and disk; the network
+  is emulated with `tc`. The paper used separate machines. Running the benchmark on 3–4 real VMs is the most useful
+  next step.
+- **TeraSort over a slow network.** Our policy chooses a node for every block a job writes, while default HDFS keeps
+  the first copy on the writing node. That likely explains ANODE's TeraSort slowdown; keeping the first copy local
+  is an untested fix.
+- **HR-Pro's reaction.** Evicting or shrinking a node that is busy but healthy hurt. Reacting only to nodes that
+  are actually failing (memory exhaustion, a failing disk) is untested.
+- **Small inputs.** WordCount reads 512 MB and TeraSort 400 MB, so a full benchmark fits in a few hours on free runners.
 
 ## Repository layout
 
 ```text
 patches/java/      Custom HDFS block placement policy + YARN agent (Java)
-agents/python/     ANODE and HR-Pro monitoring / rebalancing agents
-benchmarks/        Benchmark drivers, log parsers and chart scripts used in the lab
-config/hadoop/     Hadoop configs and per-workload node weights from the lab cluster
-docker/            Dockerfile and compose files for the mini and full clusters
+agents/python/     ANODE and HR-Pro agents (the benchmark uses worker_health.py, hrpro_v2.py)
+scripts/bench/     Reproducible benchmark driver (run_bench.py)
+scripts/           Docker smoke test
+results/           Raw benchmark results (runs.csv, raw.log, summary.md) per GitHub Actions run
+docker/            Dockerfile and compose files (mini, benchmark and full clusters)
 simulator/         Dependency-free simulator of the three placement policies
 demo/              Interactive web demo (GitHub Pages)
-scripts/           Smoke test and lab helper scripts
 tests/             Simulator and HR-Pro v2 tests
-results/           Raw benchmark results (runs.csv, raw.log, summary.md) per GitHub Actions run
-docs/              Design notes and images; dev-notes/ holds working notes
+config/hadoop/     Hadoop configs and per-workload node weights from the lab cluster
+docs/              Design notes, benchmark plan, images
+lab/               Archive of the original lab scripts and notes (not maintained)
 ```
 
 ## Paper and credits

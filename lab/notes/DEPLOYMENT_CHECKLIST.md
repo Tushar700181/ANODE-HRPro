@@ -158,7 +158,7 @@ time docker exec namenode hadoop jar ... wordcount /input1 /output1
 # With ANODE: Run job with learned capacities
 time docker exec namenode hadoop jar ... wordcount /input2 /output2
 
-# Expected: 15-25% improvement (for heterogeneous clusters)
+# Compare job times (measured results: see the main README)
 ```
 Baseline time: _________ seconds
 ANODE time: _________ seconds

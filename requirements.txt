@@ -2,3 +2,4 @@
 # Tests and charts:
 pytest
 matplotlib
+psutil      # monitoring agents (agents/python)

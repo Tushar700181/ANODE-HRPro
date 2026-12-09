@@ -1,7 +1,7 @@
 """
 HR-Pro v2: proportional control instead of eviction.
 
-Lessons from benchmark run 1 (results/benchmark-run-1):
+Lessons from benchmark run 1 (results/run-1):
   * ANODE only changes where blocks are *stored*. YARN still gives every
     NodeManager the same number of task slots, so a slow node keeps taking
     tasks (reading the data remotely) and drags the job out.
