@@ -13,9 +13,12 @@ on:
         default: "4"
       net_mbit:
         description: "Network caps to test, JSON list (Mbit/s per worker, 0 = none)"
-        default: "[0, 100, 25]"
+        default: "[100, 25]"
+      policies:
+        description: "Policies to compare, comma separated"
+        default: "default,anode,anode-local,hrpro-local"
   push:
-    branches: [real-benchmark]
+    branches: [run4]
     paths: ["scripts/bench/**", "docker/docker-compose.bench.yml", ".github/workflows/benchmark.yml"]
 
 permissions:
@@ -28,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        net: ${{ fromJSON(github.event.inputs.net_mbit || '[0, 100, 25]') }}
+        net: ${{ fromJSON(github.event.inputs.net_mbit || '[100, 25]') }}
     env:
       OUT: results/run-${{ github.run_number }}-net${{ matrix.net }}
     steps:
@@ -52,7 +55,7 @@ jobs:
           sleep 30
 
       - name: Run benchmark
-        run: python3 scripts/bench/run_bench.py --reps "${{ github.event.inputs.reps || '4' }}" --net-mbit "${{ matrix.net }}" --out "$OUT"
+        run: python3 scripts/bench/run_bench.py --reps "${{ github.event.inputs.reps || '4' }}" --net-mbit "${{ matrix.net }}" --policies "${{ github.event.inputs.policies || 'default,anode,anode-local,hrpro-local' }}" --out "$OUT"
 
       - name: Job summary
         if: always()

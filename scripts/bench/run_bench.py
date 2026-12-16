@@ -66,7 +66,7 @@ BLOCK = 16 * 1024 * 1024
 NM_MEMORY, NM_VCORES = 1536, 2
 RISK_THRESHOLD = 0.30
 FLAGS = "-Dmapreduce.map.speculative=false -Dmapreduce.reduce.speculative=false"
-POLICIES = ["default", "anode", "hrpro", "hrpro2"]
+POLICIES = ["default", "anode", "hrpro", "hrpro2", "anode-local", "hrpro-local"]
 SLOT_MB = 512
 SCENARIOS = ["slow-node", "overload"]
 
@@ -204,9 +204,9 @@ class TeraSort(Workload):
 _reset_counter = [0]
 
 
-def write_weights(wl, weights):
+def write_weights(wl, weights, mode=""):
     text = "default" if weights is None else ",".join(f"{k}:{v:.4f}" for k, v in weights.items())
-    dx(MASTER, f"printf '%s\\n%s\\n' '{text}' '{wl.btotal}' > /home/hadoop/{wl.name}.xml")
+    dx(MASTER, f"printf '%s\\n%s\\n%s\\n' '{text}' '{wl.btotal}' '{mode}' > /home/hadoop/{wl.name}.xml")
     # The Java policy keeps per-workload block counters and resets them when it
     # sees a different workload. Write one tiny "sleep" file to force a reset.
     _reset_counter[0] += 1
@@ -301,10 +301,16 @@ def one_run(wl, policy, scenario, history, ips):
         start_stress()
     else:
         stop_stress()
+    mode = "local" if policy.endswith("-local") else ""
     if policy == "default":
         weights = None
-    elif policy == "anode":
+    elif policy in ("anode", "anode-local"):
         weights = dict(history[wl.name]["capacity"])
+    elif policy == "hrpro-local":
+        # v2 capacities (shrink a risky node's share), locality-first writes,
+        # and NO change to YARN task slots.
+        risks = {w: risk(w, wl.profile) for w in WORKERS}
+        weights = hrpro_v2.effective_capacity(history[wl.name]["capacity"], risks)
     elif policy == "hrpro2":
         risks = {w: risk(w, wl.profile) for w in WORKERS}
         weights = hrpro_v2.effective_capacity(history[wl.name]["capacity"], risks)
@@ -315,7 +321,7 @@ def one_run(wl, policy, scenario, history, ips):
         evicted = [w for w in WORKERS if weights[w] == 0.0]
         if len(evicted) == len(WORKERS):
             raise RuntimeError("every worker over threshold")
-    write_weights(wl, weights)
+    write_weights(wl, weights, mode)
     for w in evicted:
         set_yarn_capacity(w, 0, 0)
     for w, n in slots.items():
@@ -350,8 +356,9 @@ def summarize(rows, out):
                 sd = statistics.stdev(vals) if len(vals) > 1 else 0.0
                 vs_def = "" if pol == "default" or "default" not in means else \
                     f"{(means['default'] - means[pol]) / means['default'] * 100:+.1f}%"
-                vs_an = "" if not pol.startswith("hrpro") or "anode" not in means else \
-                    f"{(means['anode'] - means[pol]) / means['anode'] * 100:+.1f}%"
+                base = "anode-local" if pol.endswith("-local") else "anode"
+                vs_an = "" if not pol.startswith("hrpro") or base not in means else \
+                    f"{(means[base] - means[pol]) / means[base] * 100:+.1f}% vs {base}"
                 lines.append(f"| {sc} | {wl} | {pol} | {len(vals)} | {means[pol]:.1f} ± {sd:.1f} | {vs_def} | {vs_an} |")
     note = ("\nPositive % = faster. Job time = JobHistory finishTime - submitTime. "
             "Raw per-run data: runs.csv; every command and its output: raw.log.\n")

@@ -32,6 +32,13 @@ import org.apache.hadoop.hdfs.AddBlockFlag;
  *      Use CDF sampling (Eq.5) but skip nodes that have met their quota.
  *   4. If all nodes are at quota (edge case), fall back to pure probabilistic.
  *
+ * Optional line 3 of the weights file: "local" (locality-first mode).
+ *   When the writer is itself a datanode (a map or reduce task writing its
+ *   output) and that node still has quota left, or every quota is used up, the
+ *   block stays on the writer, as default HDFS does. Only writes that would push
+ *   a node past its quota are redirected. Without "local", every block is
+ *   redirected by the quota draw, which sends most task output over the network.
+ *
  * Thread safety: selectTargetNode is fully synchronized.
  *
  * FIX v2: hostname->DatanodeDescriptor lookup uses NetworkTopology.getLeaves()
@@ -89,9 +96,10 @@ public class PerformanceAwareBlockPlacementPolicy extends BlockPlacementPolicyDe
             List<String> lines = Files.readAllLines(Paths.get("/home/hadoop/" + workloadContext + ".xml"));
             String weightsLine = lines.size() > 0 ? lines.get(0).trim() : "";
             String btotalLine  = lines.size() > 1 ? lines.get(1).trim() : "16";
-            return new String[]{weightsLine, btotalLine};
+            String modeLine    = lines.size() > 2 ? lines.get(2).trim() : "";
+            return new String[]{weightsLine, btotalLine, modeLine};
         } catch (Exception e) {
-            return new String[]{"", "16"};
+            return new String[]{"", "16", ""};
         }
     }
 
@@ -282,6 +290,42 @@ public class PerformanceAwareBlockPlacementPolicy extends BlockPlacementPolicyDe
         return selected;
     }
 
+    /**
+     * Locality-first mode: keep the block on the writer if the writer is a
+     * datanode with quota left, or if every quota is used up. Returns true when
+     * the block stays local; false falls through to the normal quota draw.
+     */
+    private synchronized boolean keepLocalIfAllowed(String srcPath, Node writer,
+                                                    LinkedHashMap<String, Double> weights,
+                                                    int btotal) {
+        if (!(writer instanceof DatanodeDescriptor)) return false;
+        String host = ((DatanodeDescriptor) writer).getHostName();
+        if (host == null) return false;
+        String key = null;
+        for (String k : weights.keySet()) {
+            if (host.equals(k) || host.startsWith(k + ".")) { key = k; break; }
+        }
+        if (key == null) return false;
+        String workload = getWorkloadContext(srcPath);
+        if (!workload.equals(trackedWorkload)) {
+            resetForNewFile(workload, weights, btotal);
+        }
+        boolean allUsed = true;
+        for (Map.Entry<String, Integer> q : blockQuotas.entrySet()) {
+            AtomicInteger c = blockCounters.get(q.getKey());
+            if (c != null && c.get() < q.getValue()) { allUsed = false; break; }
+        }
+        AtomicInteger cnt = blockCounters.get(key);
+        Integer quota = blockQuotas.get(key);
+        if (cnt == null || quota == null) return false;
+        if (allUsed || cnt.get() < quota) {
+            int n = cnt.incrementAndGet();
+            System.out.printf("ANODE: Local -> %s  (count=%d / quota=%d)%n", key, n, quota);
+            return true;
+        }
+        return false;
+    }
+
     // ── Main override: Writer Spoofing ───────────────────────────────────────
 
     /**
@@ -315,6 +359,11 @@ public class PerformanceAwareBlockPlacementPolicy extends BlockPlacementPolicyDe
 
             LinkedHashMap<String, Double> weights = parseWeights(weightsStr);
             if (weights.isEmpty()) return originalWriter;
+
+            boolean localFirst = fileData.length > 2 && "local".equalsIgnoreCase(fileData[2]);
+            if (localFirst && keepLocalIfAllowed(srcPath, originalWriter, weights, btotal)) {
+                return originalWriter;
+            }
 
             String target = selectTargetNode(srcPath, weights, btotal);
 
