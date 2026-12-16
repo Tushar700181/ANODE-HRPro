@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 350" width="960" height="350" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<rect width="960" height="350" rx="12" fill="#ffffff"/>
+<text x="24" y="36" font-size="19" font-weight="600" fill="#1f2328">Change in job time vs default HDFS (run 4, mean of 4 runs)</text>
+<text x="24" y="60" font-size="13" fill="#59636e">Right of 0 = faster than default. Grey band = ±5%, about the run-to-run noise.</text>
+<rect x="24" y="72" width="12" height="12" rx="2" fill="#9aa4ae"/><text x="42" y="83" font-size="13" fill="#1f2328">ANODE (original)</text>
+<rect x="172.4" y="72" width="12" height="12" rx="2" fill="#2a6fdb"/><text x="190.4" y="83" font-size="13" fill="#1f2328">ANODE + local writes</text>
+<text x="160" y="106" font-size="14" font-weight="600" fill="#1f2328">Slow node</text>
+<rect x="407.5" y="112" width="33.0" height="172" fill="#eef1f4"/>
+<line x1="160.0" y1="112" x2="160.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="160.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-80%</text>
+<line x1="226.0" y1="112" x2="226.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="226.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-60%</text>
+<line x1="292.0" y1="112" x2="292.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="292.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-40%</text>
+<line x1="358.0" y1="112" x2="358.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="358.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-20%</text>
+<line x1="424.0" y1="112" x2="424.0" y2="284" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="424.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">0</text>
+<line x1="490.0" y1="112" x2="490.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="490.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">+20%</text>
+<text x="150" y="130" font-size="13" font-weight="600" fill="#1f2328" text-anchor="end">WordCount</text>
+<text x="150" y="148" font-size="12" fill="#59636e" text-anchor="end">100 Mbit/s</text>
+<rect x="422.3" y="136" width="1.7" height="9" rx="2" fill="#9aa4ae"><title>WordCount, 100 Mbit/s, ANODE (original): -0.5%</title></rect>
+<text x="417.3" y="144.5" font-size="11" fill="#1f2328" text-anchor="end">-0.5%</text>
+<rect x="421.9" y="147" width="2.1" height="9" rx="2" fill="#2a6fdb"><title>WordCount, 100 Mbit/s, ANODE + local writes: -0.6%</title></rect>
+<text x="416.9" y="155.5" font-size="11" fill="#1f2328" text-anchor="end">-0.6%</text>
+<text x="150" y="174" font-size="12" fill="#59636e" text-anchor="end">25 Mbit/s</text>
+<rect x="424.0" y="162" width="16.5" height="9" rx="2" fill="#9aa4ae"><title>WordCount, 25 Mbit/s, ANODE (original): +5.0%</title></rect>
+<text x="445.5" y="170.5" font-size="11" fill="#1f2328" text-anchor="start">+5.0%</text>
+<rect x="424.0" y="173" width="18.0" height="9" rx="2" fill="#2a6fdb"><title>WordCount, 25 Mbit/s, ANODE + local writes: +5.4%</title></rect>
+<text x="447.0" y="181.5" font-size="11" fill="#1f2328" text-anchor="start">+5.4%</text>
+<text x="150" y="212" font-size="13" font-weight="600" fill="#1f2328" text-anchor="end">TeraSort</text>
+<text x="150" y="230" font-size="12" fill="#59636e" text-anchor="end">100 Mbit/s</text>
+<rect x="359.7" y="218" width="64.3" height="9" rx="2" fill="#9aa4ae"><title>TeraSort, 100 Mbit/s, ANODE (original): -19.5%</title></rect>
+<text x="354.7" y="226.5" font-size="11" fill="#1f2328" text-anchor="end">-19.5%</text>
+<rect x="417.1" y="229" width="6.9" height="9" rx="2" fill="#2a6fdb"><title>TeraSort, 100 Mbit/s, ANODE + local writes: -2.1%</title></rect>
+<text x="412.1" y="237.5" font-size="11" fill="#1f2328" text-anchor="end">-2.1%</text>
+<text x="150" y="256" font-size="12" fill="#59636e" text-anchor="end">25 Mbit/s</text>
+<rect x="249.3" y="244" width="174.7" height="9" rx="2" fill="#9aa4ae"><title>TeraSort, 25 Mbit/s, ANODE (original): -52.9%</title></rect>
+<text x="244.3" y="252.5" font-size="11" fill="#1f2328" text-anchor="end">-52.9%</text>
+<rect x="412.8" y="255" width="11.2" height="9" rx="2" fill="#2a6fdb"><title>TeraSort, 25 Mbit/s, ANODE + local writes: -3.4%</title></rect>
+<text x="407.8" y="263.5" font-size="11" fill="#1f2328" text-anchor="end">-3.4%</text>
+<text x="585" y="106" font-size="14" font-weight="600" fill="#1f2328">Slow node + overloaded node</text>
+<rect x="832.5" y="112" width="33.0" height="172" fill="#eef1f4"/>
+<line x1="585.0" y1="112" x2="585.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="585.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-80%</text>
+<line x1="651.0" y1="112" x2="651.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="651.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-60%</text>
+<line x1="717.0" y1="112" x2="717.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="717.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-40%</text>
+<line x1="783.0" y1="112" x2="783.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="783.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">-20%</text>
+<line x1="849.0" y1="112" x2="849.0" y2="284" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="849.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">0</text>
+<line x1="915.0" y1="112" x2="915.0" y2="284" stroke="#d0d7de" stroke-width="0.8" stroke-dasharray="2 3"/>
+<text x="915.0" y="302" font-size="12" fill="#59636e" text-anchor="middle">+20%</text>
+<rect x="849.0" y="136" width="10.5" height="9" rx="2" fill="#9aa4ae"><title>WordCount, 100 Mbit/s, ANODE (original): +3.2%</title></rect>
+<text x="864.5" y="144.5" font-size="11" fill="#1f2328" text-anchor="start">+3.2%</text>
+<rect x="790.9" y="147" width="58.1" height="9" rx="2" fill="#2a6fdb"><title>WordCount, 100 Mbit/s, ANODE + local writes: -17.6%</title></rect>
+<text x="785.9" y="155.5" font-size="11" fill="#1f2328" text-anchor="end">-17.6%</text>
+<rect x="849.0" y="162" width="10.4" height="9" rx="2" fill="#9aa4ae"><title>WordCount, 25 Mbit/s, ANODE (original): +3.2%</title></rect>
+<text x="864.4" y="170.5" font-size="11" fill="#1f2328" text-anchor="start">+3.2%</text>
+<rect x="849.0" y="173" width="9.8" height="9" rx="2" fill="#2a6fdb"><title>WordCount, 25 Mbit/s, ANODE + local writes: +3.0%</title></rect>
+<text x="863.8" y="181.5" font-size="11" fill="#1f2328" text-anchor="start">+3.0%</text>
+<rect x="807.8" y="218" width="41.2" height="9" rx="2" fill="#9aa4ae"><title>TeraSort, 100 Mbit/s, ANODE (original): -12.5%</title></rect>
+<text x="802.8" y="226.5" font-size="11" fill="#1f2328" text-anchor="end">-12.5%</text>
+<rect x="849.0" y="229" width="6.6" height="9" rx="2" fill="#2a6fdb"><title>TeraSort, 100 Mbit/s, ANODE + local writes: +2.0%</title></rect>
+<text x="860.6" y="237.5" font-size="11" fill="#1f2328" text-anchor="start">+2.0%</text>
+<rect x="589.3" y="244" width="259.7" height="9" rx="2" fill="#9aa4ae"><title>TeraSort, 25 Mbit/s, ANODE (original): -78.7%</title></rect>
+<text x="584.3" y="252.5" font-size="11" fill="#1f2328" text-anchor="end">-78.7%</text>
+<rect x="849.0" y="255" width="3.4" height="9" rx="2" fill="#2a6fdb"><title>TeraSort, 25 Mbit/s, ANODE + local writes: +1.0%</title></rect>
+<text x="857.4" y="263.5" font-size="11" fill="#1f2328" text-anchor="start">+1.0%</text>
+<text x="24" y="334" font-size="12" fill="#59636e">Source: results/run-4-net*/runs.csv · 2 GitHub-hosted runners · Docker cluster, 1 master + 3 workers, worker 1 at half a core</text>
+</svg>
